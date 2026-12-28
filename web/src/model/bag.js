@@ -3,7 +3,7 @@
 // Works on a small grey picture, so it costs next to nothing. Plain numbers only, no camera or screen in here.
 export const SMALL = 480; // the width of the small picture
 const CELL = 8, WAIT = 2.5; // the search grid in small pixels, and the seconds of pictures it wants before it looks for a bag
-export const HIT = { gain: 0.34, light: 0.13, soon: 0.65, reach: 0.55, turn: 2, apart: 0.16, judge: 0.5, even: 0.2, agree: 0.3, rock: 0.12, jolt: 0.35, touch: 0.15, hard: 0.5, faint: 0.07 }; // lengths are in torsos, times in seconds
+export const HIT = { gain: 0.34, light: 0.13, soon: 0.65, reach: 0.55, turn: 2, apart: 0.16, judge: 0.5, even: 0.2, agree: 0.3, rock: 0.12, jolt: 0.35, touch: 0.15, hard: 0.5, faint: 0.07, big: 0.75, wide: 0.72 }; // lengths are in torsos, times in seconds
 const mid = (list) => { const s = [...list].sort((a, b) => a - b); return s[s.length >> 1]; };
 
 export class Bag {
@@ -12,16 +12,17 @@ export class Bag {
   // Under 11 pictures a second a swing is over before it can be seen starting.
   get quick() { const x = this.x; return x.length > 5 && (x.at(-1).t - x[0].t) / (x.length - 1) < 0.09; }
 
-  // grey: one byte a pixel, w wide. p: his 33 points in small pixels, or null.
+  // grey: one byte a pixel, w wide, or null. p: his 33 points in small pixels, or null.
   // judged: what the judge made of each hand lately, [{ t, L, R }], 0 to 1.
   // thud: asks the microphone, once it has earned its say, if it heard one at a moment.
   add(t, grey, w, h, p, judged = [], thud = null) {
     this.judged = judged; this.thud = thud;
-    if (this.was && this.was.length !== grey.length || this.x.length && Math.abs(t - this.x.at(-1).t) > 1) { this.was = null; this.x = []; this.done = 0; } // another camera, or a break: start from this picture
+    if (grey && this.was && this.was.length !== grey.length || this.x.length && Math.abs(t - this.x.at(-1).t) > 1) { this.was = null; this.x = []; this.done = 0; } // another camera, or a break: start from this picture
     if (p) {
       const s = Math.hypot((p[11][0] + p[12][0] - p[23][0] - p[24][0]) / 2, (p[11][1] + p[12][1] - p[23][1] - p[24][1]) / 2); this.torso = this.torso ? this.torso * 0.98 + s * 0.02 : s; this.p = p;
       this.arms.push({ t, L: p[15][0] * this.side, R: p[16][0] * this.side, turn: (p[11][0] - p[12][0]) * this.side }); while (this.arms[0].t < t - 8) this.arms.shift();
     }
+    if (!grey) return []; // this picture came without its small copy: his arms were all there was to see
     const out = [];
     if (this.was && this.torso) this.search(t, grey, w, h); if (this.box && this.was) out.push(...this.follow(t, grey, w));
     this.was = grey; this.t0 ??= t; return out;
@@ -49,7 +50,7 @@ export class Bag {
     // Trim it to the columns that really moved: on a plain bag only its two edges can be seen moving.
     const busy = []; for (let x = best.c; x < best.c + wide; x++) { let r = 0; for (let y = y0; y < y1; y++) if (moves(y * cw + x)) r++; if (r >= (y1 - y0) * 0.25) busy.push(x); }
     this.c = best.c; const a = busy[0] ?? best.c, z = busy.at(-1) ?? best.c + wide - 1; const w1 = Math.max((z - a + 1) * CELL, T * 0.6), x1 = side > 0 ? (z + 1) * CELL - w1 : a * CELL; // the near edge can hide behind his gloves, and no bag is thinner than this
-    this.box = { x: Math.round(x1), y: y0 * CELL, w: Math.round(w1), h: (y1 - y0) * CELL };
+    this.since ??= t; this.box = { x: Math.round(x1), y: y0 * CELL, w: Math.round(w1), h: (y1 - y0) * CELL };
   }
 
   // How far did the patch slide since the last picture? Asked strip by strip, and the middle answer wins, so an arm across it does no harm.
@@ -88,6 +89,7 @@ export class Bag {
       const e = this.who(q.t, q.gain, jolt, heard); if (e) out.push(e); }
     return out;
   }
+  stirred(from, to) { return this.x.some((q) => q.t > from - 0.1 && q.t < to && Math.abs(q.v) > 0.35 * this.torso); }
   rested(t) { const x = this.x.filter((q) => q.t > t - 0.9 && q.t < t - 0.17); return x.length > 3 && x.every((q) => Math.abs(q.v) < 0.35 * this.torso); }
   // Which hand? The glove nearer the bag, the shoulder that came round with it (what the camera sees best), and what the judge made of each arm.
   // Unless they agree it is too close to say, and either will do. On recorded boxers that leaves about 2 in 100 named wrong.
@@ -100,8 +102,8 @@ export class Bag {
   who(t, gain, jolt, heard) {
     const hand = this.hand(t); if (!hand) return null; const gap = ((this.side > 0 ? this.box.x : -(this.box.x + this.box.w)) - hand.front) / this.torso;
     const e = { ...hand, gain, gap }, before = this.hits.length ? t - this.hits.at(-1).t : 9; this.all ??= []; this.all.push(e);
-    // A bag at rest that takes off was hit, even if his glove is hidden behind it. Otherwise the lighter the tap, the nearer the glove has to be. A very light one only counts straight after another punch.
-    const soon = before < this.rule.soon; if (before < this.rule.apart || !(heard && soon && gap < this.rule.reach) && !(jolt && gap < this.rule.touch) && !(gain > this.rule.hard && this.rested(t)) && (gap > Math.min(this.rule.reach, gain - (soon ? 0 : 0.18)) || gain < this.rule.gain && !soon)) return null;
+    // A bag at rest that takes off was hit, even if his glove is hidden behind it. Otherwise the lighter the tap, the nearer the glove has to be. A very light one only counts straight after another punch, and a big one even when the tracker lags well behind his glove.
+    const soon = before < this.rule.soon; if (before < this.rule.apart || !(heard && soon && gap < this.rule.reach) && !(jolt && gap < this.rule.touch) && !(gain > this.rule.hard && this.rested(t)) && !(gain > this.rule.big && gap < this.rule.wide) && (gap > Math.min(this.rule.reach, gain - (soon ? 0 : 0.18)) || gain < this.rule.gain && !soon)) return null;
     this.hits.push(e); return e;
   }
 }

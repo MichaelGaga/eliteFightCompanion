@@ -69,16 +69,18 @@ export class Punches {
 // The camera loses about one punch in ten in a fast combo, so from three punches up one may go unseen. It still ticks, and says which.
 export const RULES = { sure: 0.2, next: 0.15, wrong: 0.6, skip: 0.3 };
 export class Verdict {
-  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, rules = RULES) { Object.assign(this, { hands, sure, rules }); this.hits = hands.map(() => false); this.n = 0; this.last = -9; this.done = null; }
+  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, rules = RULES) { Object.assign(this, { hands, sure, rules }); this.hits = hands.map(() => false); this.n = 0; this.last = -9; this.done = null; this.strict = false; }
   get missed() { return this.hits.slice(0, this.n).filter((x) => !x).length; }
   land(i, punch) {
     this.hits[i] = true; this.n = i + 1; this.last = punch.t;
-    if (this.n === this.hands.length) this.done = this.missed ? { ok: true, why: 'near', at: punch.t } : { ok: true, why: 'clean', at: punch.t };
+    if (this.n === this.hands.length) { if (this.missed && this.strict) this.near = true; else this.done = { ok: true, why: this.missed ? 'near' : 'clean', at: punch.t }; } // strict, when his arms are clear to see: one unseen, so wait a moment in case he threw them in another order
   }
   add(punch) {
     if (this.done) return this.done;
     const { hands, n, rules } = this, need = (i) => (i ? Math.min(this.sure[hands[i]], rules.next) : this.sure[hands[i]]); // mid combo, a fainter one will do
     if (punch.t - this.last <= 0.08) return null;
+    if (this.near && (punch.either || punch.p < 0.5)) return null;
+    if (this.near) return (this.done = { ok: false, why: 'order', at: punch.t }); // the right number of punches, but not the ones asked for
     if (punch.either) { this.land(n, punch); return this.done; } // it landed, but which hand is too close to say: he gets the benefit of the doubt
     if (punch.hand === hands[n]) { if (punch.p >= need(n)) this.land(n, punch); }
     else if (hands.length > 2 && !this.missed && punch.hand === hands[n + 1] && punch.p >= rules.skip) this.land(n + 1, punch);

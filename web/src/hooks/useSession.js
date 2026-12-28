@@ -8,7 +8,7 @@ import { median } from '../model/judge.js';
 import { savePoints, saveRound, saveVideo } from '../model/store.js';
 import { listen } from './listen.js';
 import { Drawn, Recorder } from './recorder.js';
-import { shrink, smallFor } from './small.js';
+import { Shrinker } from './small.js';
 import { Sound } from './sound.js';
 import { Tracker } from './tracker.js';
 
@@ -20,7 +20,7 @@ export function useSession({ version, onDone }) {
 
   const stop = useCallback(() => {
     const s = on.current; on.current = null; if (!s) return;
-    s.over = true; s.mic?.stop(); s.stream?.getTracks().forEach((t) => t.stop()); s.tracker?.close(); s.sound?.close(); s.lock?.release?.().catch(() => {}); if (video.current) video.current.srcObject = null;
+    s.over = true; s.peek?.close(); s.mic?.stop(); s.stream?.getTracks().forEach((t) => t.stop()); s.tracker?.close(); s.sound?.close(); s.lock?.release?.().catch(() => {}); if (video.current) video.current.srcObject = null;
   }, []);
   useEffect(() => stop, [stop]);
 
@@ -46,7 +46,7 @@ export function useSession({ version, onDone }) {
       const seconds = Number(new URLSearchParams(location.search).get('seconds')) || undefined; // a shorter round, for the tests
       if (keep?.lead) { s.coach = keep; Object.assign(keep, hooks, { set }); keep.again(); keep.t = keep.seenAt = null; } else s.coach = new Coach({ taught, set, seconds, ...hooks }); s.coach.ear = hear ? s.ear : null;
       s.frames = []; s.shots = []; s.small = Object.assign(document.createElement('canvas'), { width: 360, height: Math.round((360 * v.videoHeight) / v.videoWidth) }); s.pen = s.small.getContext('2d'); s.ticks = [];
-      s.peek = smallFor(v.videoWidth, v.videoHeight); s.coach.gloveFinder ??= new Gloves();
+      s.peek = new Shrinker(v.videoWidth, v.videoHeight); s.took = { track: [], small: [], rest: [] }; s.coach.gloveFinder ??= new Gloves();
       patch({ at: 'on', size: [v.videoWidth, v.videoHeight] }); loop(s, v);
     } catch (e) { if (!s.over) { console.error(e); stop(); setView({ at: 'trouble', why: 'other', said: e.message }); } }
   }, [stop]);
@@ -56,21 +56,27 @@ export function useSession({ version, onDone }) {
     const each = (now, info) => {
       if (s.over) return;
       const at = info?.captureTime ?? now, t = at / 1000, W = v.videoWidth, H = v.videoHeight;
-      let body = null; try { body = s.tracker.look(v, at); } catch (e) { console.warn(e); }
-      const small = shrink(s.peek, v), seen = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag); // what gets drawn: hands where the gloves are
-      if (s.ending) { s.drawn?.picture(v, seen, s.coach.lead, null); return next(); } // the last bell is still ringing
+      let pic = v, body = null; try { pic = new VideoFrame(v, { timestamp: Math.round(at * 1000) }); } catch (e) { console.warn(e); } // the very picture that gets tracked, kept until it has been judged and drawn
+      const began = performance.now(); try { body = s.tracker.look(v, at); } catch (e) { console.warn(e); }
+      const asked = performance.now(); s.took.track.push(asked - began);
+      s.peek.ask(pic, (small) => { const a = performance.now(); s.took.small.push(a - asked); try { if (!s.over) think(now, t, body, small, pic, W, H); } finally { pic.close?.(); s.took.rest.push(performance.now() - a); } });
+      next();
+    };
+    // What to make of a picture. This comes a moment after it, always in order.
+    const think = (now, t, body, small, pic, W, H) => {
+      const seen = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag); // what gets drawn: hands where the gloves are
+      if (s.ending) { s.drawn?.picture(pic, seen, s.coach.lead, null); return; } // the last bell is still ringing
       const before = s.coach.step; s.coach.picture(t, body, W, H, small); const c = s.coach;
       if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } if (s.film.rec) try { s.drawn = new Drawn(v, s.sound); } catch (e) { console.warn(e); } }
-      s.drawn?.picture(v, seen, c.lead, c.step === 'round' ? c.now : null, boxed(c.watcher, s.peek.canvas));
+      s.drawn?.picture(pic, seen, c.lead, c.step === 'round' ? c.now : null, boxed(c.watcher, s.peek.size));
       s.ticks.push(performance.now()); if (s.ticks.length > 40) s.ticks.shift();
       if (c.step === 'round') {
         if (before !== 'round') { s.frames = []; s.shots = []; s.id = Date.now(); s.zero = t; }
         if (body) s.frames.push([+(t - s.zero).toFixed(3), body.p.flatMap(([x, y, q]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10, Math.round(q * 100) / 100]), body.w.flat().map((x) => Math.round(x * 1000) / 1000), [...seen[15], ...seen[16]].map((x) => Math.round(x * 10) / 10)]);
-        if (t - lastShot > 0.062) { lastShot = t; s.pen.drawImage(v, 0, 0, s.small.width, s.small.height); const shot = { t, p: seen?.map((q) => [q[0] / W, q[1] / H, q[2]]) }; s.shots.push(shot); s.small.toBlob((b) => { shot.pic = b; }, 'image/jpeg', 0.7); }
+        if (t - lastShot > 0.062) { lastShot = t; s.pen.drawImage(pic, 0, 0, s.small.width, s.small.height); const shot = { t, p: seen?.map((q) => [q[0] / W, q[1] / H, q[2]]) }; s.shots.push(shot); s.small.toBlob((b) => { shot.pic = b; }, 'image/jpeg', 0.7); }
       }
-      if (now - shown > 60 || c.step !== before) { shown = now; patch({ step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, filming: !!s.film?.rec, bag: boxed(c.watcher, s.peek.canvas), hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), body: seen && seen.map((q) => [q[0] / W, q[1] / H, q[2]]) }); }
+      if (now - shown > 60 || c.step !== before) { shown = now; patch({ step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, filming: !!s.film?.rec, bag: boxed(c.watcher, s.peek.size), hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), body: seen && seen.map((q) => [q[0] / W, q[1] / H, q[2]]) }); }
       if (c.step === 'done') { s.ending = true; finish(s, v); }
-      next();
     };
     const next = () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(each) : requestAnimationFrame(each));
     next();
@@ -79,7 +85,7 @@ export function useSession({ version, onDone }) {
   const rate = (ticks) => (ticks.length < 5 ? 0 : Math.round(1000 / median(ticks.slice(1).map((x, i) => x - ticks[i]))));
 
   async function finish(s, v) {
-    const c = s.coach, round = { id: String(s.id), at: s.id, version, set: s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, arm: c.limbs.size, size: [v.videoWidth, v.videoHeight], tracker: `${s.tracker.size} ${s.tracker.by}`, perSecond: rate(s.ticks), watched: c.onBag ? 'bag' : 'arms', heard: !s.mic ? 'no microphone' : s.ear.trusted || s.ear.leads ? 'yes' : 'not sure enough', calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
+    const c = s.coach, round = { id: String(s.id), at: s.id, version, set: s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, arm: c.limbs.size, size: [v.videoWidth, v.videoHeight], tracker: `${s.tracker.size} ${s.tracker.by}`, perSecond: rate(s.ticks), took: Object.fromEntries(Object.entries(s.took).map(([k, l]) => [k, Math.round(median(l.slice(-600)))])), watched: c.calls.some((x) => x.by === 'bag') ? 'bag' : 'arms', heard: !s.mic ? 'no microphone' : s.ear.trusted || s.ear.leads ? 'yes' : 'not sure enough', calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
     const shots = s.shots.map((x) => ({ ...x, t: x.t - s.zero })), points = { id: round.id, frames: s.frames, loud: s.loud };
     await new Promise((r) => setTimeout(r, 1800)); // let "Time" be heard, and the last little picture be packed
     const [film, drawn] = await Promise.all([s.film?.stop(), s.drawn?.stop()]); shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';

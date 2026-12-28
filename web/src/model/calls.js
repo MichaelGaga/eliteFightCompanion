@@ -9,6 +9,7 @@ export const handsOf = (combo, lead) => split(combo).map((k) => (PUNCH[k].hand =
 export const whyText = (c) => {
   if (c.why === 'clean') return 'Clean';
   if (c.why === 'hand') return 'Other hand first';
+  if (c.why === 'order') return 'Not in that order';
   if (c.why === 'none') return 'Did not see it';
   const lost = split(c.call).filter((_, i) => !(c.hits || [])[i]).map((k) => PUNCH[k].name.toLowerCase()); return lost.length > 2 ? `Saw ${split(c.call).length - lost.length} of ${split(c.call).length}` : `No ${lost.join(' or ')} seen`;
 };

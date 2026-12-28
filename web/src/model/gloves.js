@@ -1,6 +1,7 @@
 // Where are his gloves? The body tracker knows wrists, not gloves, and with his hands up at his face it lets them slide down his chest.
 // So this learns what his gloves look like whenever an arm is out straight or up in the air, and then looks for that near each hand.
 // A hand it cannot see keeps the place it had against his shoulder, and is marked as unseen.
+import { SMALL } from './bag.js';
 const ARM = { L: [11, 13, 15], R: [12, 14, 16] }, HANDS = ['L', 'R'], BINS = 1536;
 // arm: how long his arms are, once he has stretched and bent them: no glove is ever looked for, or kept, further away than that.
 export const GLOVE = { past: 0.28, size: 0.13, straight: 0.9, seen: 0.6, enough: 400, clear: 0.9, there: 0.1, wide: 0.5, fore: 0.12, up: 0.1, from: 0.45, tight: 0.15, hold: 1, slack: 0.12, near: 0.35 }; // lengths are in torsos
@@ -8,7 +9,7 @@ const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), chop = (x, top) => (
 const look = (r, g, b) => { const s = r + g + b + 30, v = Math.max(r, g, b); return (chop(((r / s - 0.15) / 0.45) * 16, 15) * 16 + chop(((b / s - 0.15) / 0.45) * 16, 15)) * 6 + chop((Math.sqrt(v) / 16) * 6, 5); };
 
 export class Gloves {
-  constructor() { this.on = new Float32Array(BINS); this.off = new Float32Array(BINS); this.odds = new Float32Array(BINS); this.nOn = 0; this.nOff = 0; this.clear = 0; this.now = { L: null, R: null }; this.n = 0; this.face = 0; this.arm = null; }
+  constructor() { this.on = new Float32Array(BINS); this.off = new Float32Array(BINS); this.odds = new Float32Array(BINS); this.nOn = 0; this.nOff = 0; this.clear = 0; this.now = { L: null, R: null }; this.n = 0; this.face = 0; this.arm = null; this.guard = { L: null, R: null }; this.rest = null; this.kept = { L: null, R: null }; }
   get ready() { return this.nOn > GLOVE.enough && this.clear > GLOVE.clear; }
 
   // rgba: the small picture, w wide. p: his 33 points in small pixels, with how well each was seen. front: which way he faces, 1 right or -1 left, if known.
@@ -16,13 +17,18 @@ export class Gloves {
   add(rgba, w, h, p, front) {
     if (!p) return this.now; this.face = this.face * 0.95 + Math.sign(p[0][0] - (p[11][0] + p[12][0]) / 2 + (p[31][0] + p[32][0] - p[29][0] - p[30][0]) / 2) * 0.05; front ||= this.face < 0 ? -1 : 1; const T = Math.hypot((p[11][0] + p[12][0] - p[23][0] - p[24][0]) / 2, (p[11][1] + p[12][1] - p[23][1] - p[24][1]) / 2); if (T < 8) return this.now;
     const arm = {}; for (const k of HANDS) { const [s, e, q] = ARM[k].map((i) => p[i]), a = [e[0] - s[0], e[1] - s[1]], b = [q[0] - e[0], q[1] - e[1]], la = Math.hypot(...a) || 1, lb = Math.hypot(...b) || 1; arm[k] = { s, e, q, straight: (a[0] * b[0] + a[1] * b[1]) / (la * lb), glove: [q[0] + (b[0] / lb) * T * GLOVE.past, q[1] + (b[1] / lb) * T * GLOVE.past], up: q[1] < p[0][1] - T * 0.15, sure: Math.min(e[2], q[2]) > GLOVE.seen && lb > T * 0.25 }; }
-    if (++this.n % 2) this.learn(rgba, w, h, T, arm, p);
-    const found = this.ready ? this.find(rgba, w, h, T, arm, p, front) : {};
+    if (rgba && ++this.n % 2) this.learn(rgba, w, h, T, arm, p);
+    const found = rgba && this.ready ? this.find(rgba, w, h, T, arm, p, front) : {}; // no picture to look in: the gloves are still where they were on his wrists
+    for (const k of HANDS) { const f = found[k], q = arm[k].q; if (rgba) this.kept[k] = f ? [(f[0] - q[0]) / T, (f[1] - q[1]) / T] : null; else if (this.kept[k]) found[k] = [q[0] + this.kept[k][0] * T, q[1] + this.kept[k][1] * T]; }
+    // A cross hides the other hand behind it, and the tracker sends both to the bag. The shoulder that came round says whose punch it was.
+    const reach = (k) => (arm[k].q[0] - arm[k].s[0]) * front / T, turn = ((p[11][0] - p[12][0]) * front) / T; if (this.rest === null || reach('L') < 0.5 && reach('R') < 0.5) this.rest = this.rest === null ? turn : this.rest * 0.97 + turn * 0.03;
+    const lean = turn - this.rest, hidden = Math.min(reach('L'), reach('R')) > 0.5 && far(arm.L.q, arm.R.q) < T * 0.3 && Math.abs(lean) > 0.12 ? (lean < 0 ? 'L' : 'R') : null;
     for (const k of HANDS) {
       const A = arm[k], out = A.straight > 0.4 && far(A.s, A.q) > T * 0.55, was = this.now[k]; let at = found[k], seen = true;
-      if (!at) { at = out ? [A.q[0] * 0.5 + A.glove[0] * 0.5, A.q[1] * 0.5 + A.glove[1] * 0.5] : A.q[2] > GLOVE.seen ? A.q : null; }
-      if (!at) { seen = false; at = was ? [A.s[0] + was.from[0] * T, A.s[1] + was.from[1] * T] : A.q; }
+      if (k === hidden) at = null; else if (!at) { at = out ? [A.q[0] * 0.5 + A.glove[0] * 0.5, A.q[1] * 0.5 + A.glove[1] * 0.5] : A.q[2] > GLOVE.seen ? A.q : null; }
+      if (!at) { seen = false; const from = this.guard[k] || was?.from; at = from ? [A.s[0] + from[0] * T, A.s[1] + from[1] * T] : A.q; }
       const quick = was ? Math.min(1, Math.max(0.35, far(at, was.at) / (T * 0.5))) : 1, x = was ? was.at[0] + (at[0] - was.at[0]) * quick : at[0], y = was ? was.at[1] + (at[1] - was.at[1]) * quick : at[1]; // steady when still, instant when he punches
+      if (seen && Math.abs(x - A.s[0]) < T * 0.55) { const g = [(x - A.s[0]) / T, (y - A.s[1]) / T], o = this.guard[k]; this.guard[k] = o ? [o[0] * 0.8 + g[0] * 0.2, o[1] * 0.8 + g[1] * 0.2] : g; } // where this hand rests
       this.now[k] = { at: [x, y], seen, from: seen ? [(x - A.s[0]) / T, (y - A.s[1]) / T] : was?.from || [(x - A.s[0]) / T, (y - A.s[1]) / T] };
     }
     return this.now;
@@ -60,7 +66,7 @@ export class Gloves {
 
 // The points to draw: his body as tracked, with each hand moved to where its glove is. An unseen hand gets 0 for how well it was seen.
 export function dressed(gloves, small, p, W, H, front) {
-  if (!p) return null; const { width: w, height: h, rgba } = small, now = gloves.add(rgba, w, h, p.map((q) => [(q[0] * w) / W, (q[1] * h) / H, q[2]]), front), out = p.slice();
+  if (!p) return null; const { width: w, height: h, rgba } = small || { width: SMALL, height: (SMALL * H) / W }, now = gloves.add(rgba, w, h, p.map((q) => [(q[0] * w) / W, (q[1] * h) / H, q[2]]), front), out = p.slice();
   for (const [i, k] of [[15, 'L'], [16, 'R']]) if (now[k]) out[i] = [(now[k].at[0] * W) / w, (now[k].at[1] * H) / h, now[k].seen ? 1 : 0];
   return out;
 }

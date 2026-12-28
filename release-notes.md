@@ -1,5 +1,13 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.8.0:
+
+- **A punch has to reach the bag.** It learns where your fist lands from the three jabs and three crosses. A feint, or an arm measuring the distance, no longer counts.
+- **Light punches count.** A heavy bag on a stand hardly moves when you go easy. The bag only gets a say once it backs up what your arms do. Until then your arms decide.
+- **Wrong order gets a cross.** Jab, cross, jab on a call of cross, jab, cross used to slip through as "one not seen".
+- **A cross no longer drags both dots to the bag.** Your other hand stays at your guard, shown as a ring while it is hidden.
+- **Lighter on your PC.** Reading the small picture now happens on a second thread, so the body tracker gets more pictures a second.
+
 New in 0.7.0:
 
 - **Stretch, then bend.** Before the three jabs it now asks you to hold both arms out straight, then bend them with your gloves by your chin. That tells it how long your arms are.
