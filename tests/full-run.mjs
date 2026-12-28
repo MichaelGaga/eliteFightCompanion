@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 const [url, data, out, seconds = '40', mirror] = process.argv.slice(2), here = process.env.TESTS || path.dirname(fileURLToPath(import.meta.url)); fs.mkdirSync(out, { recursive: true });
-let bad = 0; const crosses = process.env.SET !== 'Long combos'; // one missed punch still ticks there, so a short round may hold no cross
+let bad = 0;
 const ok = (name, good, more = '') => { console.log(good ? 'ok  ' : 'FAIL', name, more); if (!good) bad++; };
 const args = ['--autoplay-policy=no-user-gesture-required', ...(process.env.ARGS || '').split(' ').filter(Boolean)];
 const browser = await chromium.launch(process.env.BROWSER ? { executablePath: process.env.BROWSER, args } : { channel: 'msedge', args });
@@ -23,7 +23,8 @@ try {
   await see('Throw 3 jabs', 90000); await snap('2-learning'); await fits('learning');
   await see('Now 3 crosses', 40000); ok('knows which hand leads', await page.getByText(mirror ? 'Southpaw' : 'Orthodox').isVisible()); await see('Both gloves up', 40000);
   await see('Listen for the first call', 30000); ok('starts by itself when the gloves go up', true);
-  ok('says it is recording', await page.getByText('Recording', { exact: true }).isVisible()); await page.locator('.train.yes').waitFor({ timeout: 30000 }); await snap('3-tick'); await fits('round'); if (crosses) { await page.locator('.train.no').waitFor({ timeout: 45000 }); await snap('4-cross'); }
+  ok('says it is recording', await page.getByText('Recording', { exact: true }).isVisible()); await page.locator('.train.yes').waitFor({ timeout: 30000 }); await snap('3-tick'); await fits('round'); await page.locator('.train.no, .train.yes .words .miss').first().waitFor({ timeout: 45000 }); await snap('4-cross'); // a cross, or from three punches up a tick that names the missing one
+ 
   await page.evaluate(() => { window.boxer.away = true; }); await see('I can’t see you', 8000); await snap('5-lost'); const held = await page.locator('.fig b').first().textContent(); await page.waitForTimeout(1500); ok('clock stops while he is out of view', held === await page.locator('.fig b').first().textContent());
   await page.evaluate(() => { window.boxer.away = false; }); await see('Was the', (Number(seconds) + 60) * 1000); await page.waitForTimeout(600); await snap('6-replay'); await fits('replay');
   const plan = await page.evaluate(() => window.boxer.plan), files = fs.readdirSync(path.join(data, 'rounds')).filter((f) => /^round-\d+\.json$/.test(f)).sort(), file = path.join(data, 'rounds', files.at(-1)), read = () => JSON.parse(fs.readFileSync(file)); let round = read();
@@ -38,14 +39,14 @@ try {
   films = { plain: film, drawn: two }; const last1 = round.calls.at(-1), look = (which) => page.evaluate(async ([which, to]) => { // counts the tracker's own green and yellow in one picture of the video
     const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(await (await fetch('/test-film/' + which)).blob()); await new Promise((r, no) => { v.onloadeddata = r; v.onerror = () => no(new Error(which + ' does not play')); }); v.currentTime = to; await new Promise((r) => { v.onseeked = r; });
     const c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }), g = c.getContext('2d'); g.drawImage(v, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if ((d[i] < 60 && d[i + 1] > 165 && d[i + 2] > 110 && d[i + 2] < 190) || (d[i] > 225 && d[i + 1] > 150 && d[i + 1] < 210 && d[i + 2] < 60)) n++; return { n, long: v.duration, pic: c.toDataURL('image/png') };
-  }, [which, round.videoAt + last1.at + (last1.told ?? 3) + 0.3]);
+  }, [which, (which === 'drawn' ? round.drawnAt : round.videoAt) + last1.at + (last1.told ?? 3) + 0.3]);
   const [a0, b0] = [await look('plain'), await look('drawn')]; for (const [n, x] of [['plain', a0], ['tracker', b0]]) fs.writeFileSync(path.join(out, `video-${n}.png`), Buffer.from(x.pic.split(',')[1], 'base64'));
-  ok('one is plain and one has the tracker drawn on', a0.n < 60 && b0.n > 200, `${a0.n} and ${b0.n} dot pixels`); ok('both run the same length', Math.abs(a0.long - b0.long) < 1.5, `${a0.long.toFixed(1)} s and ${b0.long.toFixed(1)} s`);
+  ok('one is plain and one has the tracker drawn on', a0.n < 60 && b0.n > 200, `${a0.n} and ${b0.n} dot pixels`); ok('both hold the whole round', Math.abs(a0.long - round.videoAt - (b0.long - round.drawnAt)) < 0.8 && round.drawnAt > 3, `${a0.long.toFixed(1)} s and ${b0.long.toFixed(1)} s, the bell at ${round.videoAt} and ${round.drawnAt} s`);
   await page.getByRole('radio', { name: 'The whole round' }).click(); const at = () => page.evaluate(() => document.querySelector('.film video')?.currentTime ?? -1); await page.waitForTimeout(3000); const a1 = await at(); await page.waitForTimeout(1500); ok('the whole round plays', await at() > a1 + 1 && a1 > round.videoAt - 0.5, `${a1.toFixed(1)} s`);
   const jump = async (n) => { const c = round.calls[n]; await page.evaluate((to) => { const v = document.querySelector('.film video'); v.pause(); v.currentTime = to; }, round.videoAt + c.at + (c.told ?? 3) + 0.3); await page.waitForTimeout(700); return page.locator('.over').getAttribute('class'); };
   const last = round.calls.length - 1; ok('the tick or cross shows at its moment', (await jump(last)).includes(round.calls[last].ok ? 'yes' : 'no') && (await jump(1)).includes(round.calls[1].ok ? 'yes' : 'no')); await snap('6b-whole-round'); await fits('whole round');
   ok('the picture in the video is the round', await page.evaluate(() => { const v = document.querySelector('.film video'), c = Object.assign(document.createElement('canvas'), { width: 32, height: 24 }), g = c.getContext('2d'); g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; return new Set(d.filter((_, i) => i % 4 === 0)).size > 20; })); await page.getByRole('radio', { name: 'This call' }).click(); await page.waitForTimeout(500);
-  ok('has given both', marks.some((m) => m.ok) && (!crosses || marks.some((m) => !m.ok))); ok('the replay moves', await page.locator('.replay img').isVisible());
+  ok('has ticked, and has said when something was missing', marks.some((m) => m.why === 'clean') && marks.some((m) => m.why !== 'clean')); ok('the replay moves', await page.locator('.replay img').isVisible());
   await page.getByRole('button', { name: 'No, it was wrong' }).click(); await page.getByRole('button', { name: 'Yes, it was right' }).click(); await page.getByRole('button', { name: /The other \d+ are right/ }).click(); await see('You agreed with'); await page.waitForTimeout(400); round = read();
   ok('his own answers are kept', Object.keys(round.checked).length === round.calls.length && Object.values(round.checked).filter((x) => !x).length === 1); await snap('7-checked');
   await page.getByRole('button', { name: 'Go again' }).click(); await see('Both gloves up', 60000); ok('go again skips the learning', true); await page.getByRole('button', { name: 'Stop' }).click(); await see('Your rounds'); await page.waitForTimeout(300); await snap('8-home-after'); ok('home lists the round', await page.getByText('You agreed with').first().isVisible()); await fits('home after');

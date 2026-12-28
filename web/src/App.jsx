@@ -1,9 +1,10 @@
 // The window: home, the round, and the replay after it. Keeps in touch with the program behind it.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SETS } from './model/calls.js';
 import { call } from './model/store.js';
 import { useSession } from './hooks/useSession.js';
 import { Home } from './screens/Home.jsx';
+import { Overlay } from './screens/Overlay.jsx';
 import { Review } from './screens/Review.jsx';
 import { Train } from './screens/Train.jsx';
 import { Bar, Button, Mark } from './ui/parts.jsx';
@@ -52,6 +53,10 @@ export function App() {
   const begin = (keep) => { full(true); setScreen('train'); session.start({ set, record, keep }); };
   const watch = (round) => call(`/api/rounds/${round.id}/points`).catch(() => null).then((points) => { setLast({ round, points, whole: true }); setScreen('review'); });
   const home = () => { session.stop(); full(false); setScreen('home'); loadRounds(); };
+  const picker = useRef(null), pick = () => picker.current.click(), [film, setFilm] = useState(null); // a video to put the tracker on
+  const draw = (file, round) => { setFilm({ file, round, n: Date.now() }); setScreen('overlay'); };
+  const drawRound = (round) => fetch(`/api/rounds/${round.id}/video`).then(async (r) => { if (!r.ok) throw new Error('The video for this round is not in the videos folder any more'); draw(new File([await r.blob()], round.video), round); }).catch((e) => setOops(e.message));
+  const openFolder = () => call('/api/folder', {}).catch((e) => setOops(e.message));
   const act = (body) => call('/api/host/update', body).then((i) => { setInfo(i); setOops(''); }, (e) => setOops(e.message));
   const quit = () => { session.stop(); call('/api/host/quit', {}).finally(() => { setEnded(true); window.close(); }); };
 
@@ -62,11 +67,13 @@ export function App() {
     <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ set, record, camera: id })} onRetry={() => session.start({ set, record })} /></div>
     {screen !== 'train' && <div className="shell">
       <header className="top"><Mark /><p className="grow">Companion {info.version}</p>
-        {screen === 'review' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
+        {screen !== 'home' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
         <Button look="ondark" icon="update" onClick={() => act({ do: 'check' })}>Check for updates</Button><Button look="ondark" onClick={quit}>Close</Button></header>
       <UpdateBar u={info.update} version={info.version} act={act} />
       {oops && <p className="strip" role="alert">{oops}</p>}
-      {screen === 'home' && <Home rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} space={info.videoSize} onStart={() => begin()} onWatch={watch} onFolder={() => call('/api/folder', {}).catch((e) => setOops(e.message))} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      {screen === 'home' && <Home rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} space={info.videoSize} onStart={() => begin()} onWatch={watch} onFolder={openFolder} onPick={pick} onDraw={drawRound} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      <input ref={picker} type="file" accept="video/*,.mkv,.mov" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) draw(f, rounds.find((r) => r.video === f.name && !r.drawn)); }} />
+      {screen === 'overlay' && film && <Overlay key={film.n} {...film} onPick={pick} onFolder={openFolder} onHome={home} />}
       {screen === 'review' && last && <Review key={last.round.id} {...last} onAgain={last.coach && (() => begin(last.coach))} onHome={home} />}
     </div>}
   </>;

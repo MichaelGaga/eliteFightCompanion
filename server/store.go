@@ -6,6 +6,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -71,10 +72,47 @@ func (s *Store) SaveVideo(id, kind string, drawn bool, from io.Reader) (string, 
 		name += " with tracker"
 	}
 	name += "." + kind
+	return name, s.keep(name, from)
+}
+
+// SaveOther keeps a video that is not from a round, with the tracker drawn on it, under the name it came with. It never writes over one.
+func (s *Store) SaveOther(name string, from io.Reader) (string, error) {
+	name = strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return ' '
+		}
+		return r
+	}, strings.TrimSuffix(name, filepath.Ext(name)))
+	if r := []rune(name); len(r) > 100 {
+		name = string(r[:100])
+	}
+	if name = strings.Trim(name, " ."); name == "" {
+		name = "Video"
+	}
+	if err := os.MkdirAll(s.videos, 0o755); err != nil {
+		return "", err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for n := 1; ; n++ {
+		full := name + " with tracker.mp4"
+		if n > 1 {
+			full = fmt.Sprintf("%s with tracker (%d).mp4", name, n)
+		}
+		if _, err := os.Stat(filepath.Join(s.videos, full)); os.IsNotExist(err) {
+			return full, s.keep(full, from)
+		} else if n > 999 {
+			return "", errors.New("There are too many videos with that name")
+		}
+	}
+}
+
+// keep writes a video next to its final place first, so a half finished one never shows up.
+func (s *Store) keep(name string, from io.Reader) error {
 	path := filepath.Join(s.videos, name)
 	f, err := os.Create(path + ".new")
 	if err != nil {
-		return "", err
+		return err
 	}
 	_, err = io.Copy(f, from)
 	if e := f.Close(); err == nil {
@@ -85,9 +123,8 @@ func (s *Store) SaveVideo(id, kind string, drawn bool, from io.Reader) (string, 
 	}
 	if err != nil {
 		_ = os.Remove(path + ".new")
-		return "", err
 	}
-	return name, nil
+	return err
 }
 
 // Video finds a recording that a round's summary names, the plain one or the drawn one. Only a bare name in the videos folder will do.
@@ -115,11 +152,11 @@ func (s *Store) Video(id string, drawn bool) (string, error) {
 	return path, nil
 }
 
-// VideoSize adds up the space the recordings take.
+// VideoSize adds up the space the videos in the folder take.
 func (s *Store) VideoSize() (total int64) {
 	list, _ := os.ReadDir(s.videos)
 	for _, f := range list {
-		if i, err := f.Info(); err == nil && goodVideo.MatchString(f.Name()) {
+		if i, err := f.Info(); err == nil && (strings.HasSuffix(f.Name(), ".mp4") || strings.HasSuffix(f.Name(), ".webm")) {
 			total += i.Size()
 		}
 	}

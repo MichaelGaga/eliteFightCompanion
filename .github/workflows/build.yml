@@ -76,6 +76,10 @@ jobs:
             Start-Sleep 3; node full-run.mjs http://127.0.0.1:5700/ $data ../pictures 60 $side; if ($LASTEXITCODE) { $code = 1 }
             Stop-Process $p.Id; Start-Sleep 1
           }
+          $data = Join-Path $env:RUNNER_TEMP "any"; Set-Content "$env:RUNNER_TEMP/broken.mp4" "not a video"
+          $p = Start-Process "../build/EliteFight.exe" -ArgumentList "-no-window", "-data", $data, "-videos", "$data/videos", "-port", "5700" -PassThru
+          Start-Sleep 3; node any-video.mjs http://127.0.0.1:5700/ $data ../pictures ../tests/phone.mp4 "$env:RUNNER_TEMP/broken.mp4"; if ($LASTEXITCODE) { $code = 1 }
+          Stop-Process $p.Id; Start-Sleep 1
           $p = Start-Process "../build/EliteFight.exe" -ArgumentList "-no-window", "-data", (Join-Path $env:RUNNER_TEMP "camera"), "-port", "5700" -PassThru
           Start-Sleep 3; node camera.mjs http://127.0.0.1:5700/ ../pictures; if ($LASTEXITCODE) { $code = 1 }
           Stop-Process $p.Id; exit $code

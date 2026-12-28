@@ -4,7 +4,7 @@ import { Button, Card, Icon } from '../ui/parts.jsx';
 
 const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'It asks for three jabs and three crosses, so it knows your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes and ticks what you throw.']];
 
-export function Home({ rounds, set, onSet, record, onRecord, space, onStart, onWatch, onFolder, onDelete }) {
+export function Home({ rounds, set, onSet, record, onRecord, space, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
   const [sure, setSure] = useState(''), list = combosIn(set), few = [...list].sort((a, b) => a.length - b.length), show = [0, 0.3, 0.55, 0.8, 1].map((x) => few[Math.round(x * (few.length - 1))]);
   return <main className="home">
     <section className="hero">
@@ -13,6 +13,7 @@ export function Home({ rounds, set, onSet, record, onRecord, space, onStart, onW
       <p>{SETS[set].note} It checks which hand and the order. It can’t tell a hook from an uppercut yet.</p>
       <ul className="examples">{[...new Set(show)].map((c) => <li key={c}>{nameOf(c)}</li>)}</ul>
       <div className="row rec"><button type="button" role="switch" aria-checked={record} className={`switch ${record ? 'on' : ''}`} onClick={() => onRecord(!record)}><i /><span>Record a video of every round</span></button><p className="grow">{record ? 'Saves two: one plain, one with the tracker drawn on. They stay on this PC.' : 'Off. Only your score and the tracked dots are kept.'}</p></div>
+      <div className="row rec"><Button look="ondark" icon="film" onClick={onPick}>Add the tracker to a video</Button><p className="grow">Pick any video you already have. You get a copy with the tracker drawn on.</p></div>
     </section>
     {!rounds.length && <div className="three">{STEPS.map(([icon, title, text], i) => <Card key={title}><div className="row"><b className="step">{i + 1}</b><Icon name={icon} size={24} /><h2>{title}</h2></div><p className="note">{text}</p></Card>)}</div>}
     <Card>
@@ -21,7 +22,7 @@ export function Home({ rounds, set, onSet, record, onRecord, space, onStart, onW
       {rounds.map((r) => { const s = score(r), when = dateText(r.at); return <div className="item" key={r.id}>
         {sure === r.id ? <><p className="grow">Delete this round{r.video ? (r.drawn ? ' and its two videos' : ' and its video') : ''} for good?</p><Button look="line" className="tight" onClick={() => setSure('')}>Keep</Button><Button look="dark" className="tight" onClick={() => { setSure(''); onDelete(r.id); }}>Delete</Button></>
           : <><p className="grow"><b>{when}</b><br /><span className="small">{SETS[r.set || 'straights'].name}</span></p><p><b>{s.ticks}</b> of {s.all} ticks</p><p className={s.checked && s.agreed / s.checked >= 0.9 ? 'leaf' : 'note'}>{s.checked ? `You agreed with ${s.agreed} of ${s.checked}` : 'Not checked by you'}</p>
-            {r.video ? <Button icon="play" className="tight" aria-label={`Watch the round from ${when}`} onClick={() => onWatch(r)}>Watch</Button> : <span className="small">No video</span>}<Button look="line" icon="trash" className="tight" aria-label={`Delete the round from ${when}`} onClick={() => setSure(r.id)}>Delete</Button></>}
+            {r.video ? <Button icon="play" className="tight" aria-label={`Watch the round from ${when}`} onClick={() => onWatch(r)}>Watch</Button> : <span className="small">No video</span>}{r.video && !r.drawn && <Button look="line" icon="film" className="tight" aria-label={`Add the tracker to the video from ${when}`} onClick={() => onDraw(r)}>Add tracker</Button>}<Button look="line" icon="trash" className="tight" aria-label={`Delete the round from ${when}`} onClick={() => setSure(r.id)}>Delete</Button></>}
       </div>; })}
     </Card>
   </main>;

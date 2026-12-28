@@ -58,3 +58,5 @@ body { min-height: 100vh; } [hidden] { display: none !important; }
 .row .btn.huge { padding: 0 34px; } .hero .examples { font-size: 14px; }
 .says h1.n1 { font-size: clamp(56px, 8vw, 156px); line-height: 1; } .n1 .words span { white-space: normal; text-align: center; }
 .film .replay { aspect-ratio: auto !important; height: clamp(260px, calc(100vh - 402px), 62vh); }
+.overlay h1 { font-size: 26px; } .overlay .percent { font-size: 26px; } .overlay .card { display: flex; flex-direction: column; gap: 14px; } .overlay .show { background: #0B0D0F; border-radius: 14px; overflow: hidden; display: grid; place-items: center; } .overlay .show[hidden] { display: none; } .overlay canvas, .overlay video { display: block; max-width: 100%; width: auto; height: clamp(220px, calc(100vh - 372px), 70vh); object-fit: contain; }
+.overlay .saved { display: flex; gap: 8px; align-items: center; color: var(--mint-ink); overflow-wrap: anywhere; } .overlay .warn { background: #FFE9B0; color: #4A3500; border-radius: 10px; padding: 9px 14px; font-size: 14px; }

@@ -5,7 +5,9 @@ export async function call(path, body, method) {
   return r.json();
 }
 export const saveRound = (round) => call(`/api/rounds/${round.id}`, round);
-export async function saveVideo(id, kind, film, drawn) { // straight from memory to disk, never as text
-  const r = await fetch(`/api/rounds/${id}/video/${kind}${drawn ? '?drawn' : ''}`, { method: 'POST', headers: { 'X-EliteFight': '1' }, body: film }); if (!r.ok) throw new Error(await r.text()); return (await r.json()).video;
-}
+const sendFilm = async (path, film) => { // straight from memory to disk, never as text
+  const r = await fetch(path, { method: 'POST', headers: { 'X-EliteFight': '1' }, body: film }); if (!r.ok) throw new Error(await r.text()); return (await r.json()).video;
+};
+export const saveVideo = (id, kind, film, drawn) => sendFilm(`/api/rounds/${id}/video/${kind}${drawn ? '?drawn' : ''}`, film);
+export const saveOther = (name, film) => sendFilm(`/api/videos?name=${encodeURIComponent(name)}`, film); // one that is not from a round
 export const savePoints = (id, points) => call(`/api/rounds/${id}/points`, points);

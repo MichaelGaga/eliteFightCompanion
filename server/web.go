@@ -135,6 +135,14 @@ func (a *App) routes() http.Handler {
 		}
 		send(w, map[string]string{"video": name})
 	})
+	mux.HandleFunc("POST /api/videos", func(w http.ResponseWriter, r *http.Request) {
+		name, err := a.store.SaveOther(r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, 8<<30))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		send(w, map[string]string{"video": name})
+	})
 	mux.HandleFunc("GET /api/rounds/{id}/video", func(w http.ResponseWriter, r *http.Request) {
 		path, err := a.store.Video(r.PathValue("id"), false)
 		if err != nil {

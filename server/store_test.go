@@ -83,13 +83,24 @@ func TestRounds(t *testing.T) {
 	if s.VideoSize() != 25 {
 		t.Errorf("size: %d", s.VideoSize())
 	}
+	for _, want := range []string{"Bag day with tracker.mp4", "Bag day with tracker (2).mp4"} { // any other video: never over an older one
+		if code, got := ask("POST", "/api/videos?name=Bag%20day.mov", "x", true, ""); code != 200 || got != `{"video":"`+want+`"}` {
+			t.Errorf("other video: %d %s", code, got)
+		}
+	}
+	if code, got := ask("POST", "/api/videos?name=..%2F..%5C..%2Fevil.exe", "x", true, ""); code != 200 || strings.ContainsAny(got, `/\`) {
+		t.Errorf("a name got out of the folder: %d %s", code, got)
+	}
+	if list, _ := os.ReadDir(filepath.Join(dir, "videos")); len(list) != 5 {
+		t.Errorf("videos: %v", list)
+	}
 	ask("POST", "/api/rounds/1799000000001", `{"video":"../rounds/round-1799000000000.json"}`, true, "")
 	if code, _ := ask("GET", "/api/rounds/1799000000001/video", "", false, ""); code != 404 {
 		t.Errorf("another file was served as a video: %d", code)
 	}
 	ask("DELETE", "/api/rounds/1799000000001", "", true, "")
 	ask("DELETE", "/api/rounds/"+id, "", true, "")
-	if list, _ := os.ReadDir(filepath.Join(dir, "videos")); len(list) != 0 {
+	if list, _ := os.ReadDir(filepath.Join(dir, "videos")); len(list) != 3 { // only the ones that belong to no round
 		t.Errorf("videos left: %v", list)
 	}
 	left, _ := os.ReadDir(filepath.Join(dir, "rounds"))

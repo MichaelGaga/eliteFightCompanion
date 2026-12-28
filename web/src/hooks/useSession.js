@@ -47,6 +47,7 @@ export function useSession({ version, onDone }) {
       if (s.over) return;
       const at = info?.captureTime ?? now, t = at / 1000, W = v.videoWidth, H = v.videoHeight;
       let body = null; try { body = s.tracker.look(v, at); } catch (e) { console.warn(e); }
+      if (s.ending) { s.drawn?.picture(v, body?.p, s.coach.lead, null); return next(); } // the last bell is still ringing
       const before = s.coach.step; s.coach.picture(t, body, W, H); const c = s.coach;
       if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } if (s.film.rec) try { s.drawn = new Drawn(v, s.sound); } catch (e) { console.warn(e); } }
       s.drawn?.picture(v, body?.p, c.lead, c.step === 'round' ? c.now : null);
@@ -57,7 +58,7 @@ export function useSession({ version, onDone }) {
         if (t - lastShot > 0.062) { lastShot = t; s.pen.drawImage(v, 0, 0, s.small.width, s.small.height); const shot = { t, p: body?.p.map((q) => [q[0] / W, q[1] / H]) }; s.shots.push(shot); s.small.toBlob((b) => { shot.pic = b; }, 'image/jpeg', 0.7); }
       }
       if (now - shown > 60 || c.step !== before) { shown = now; patch({ step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, filming: !!s.film?.rec, call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), body: body ? body.p.map((q) => [q[0] / W, q[1] / H, q[2]]) : null }); }
-      if (c.step === 'done') return finish(s, v);
+      if (c.step === 'done') { s.ending = true; finish(s, v); }
       next();
     };
     const next = () => (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(each) : requestAnimationFrame(each));
@@ -71,7 +72,7 @@ export function useSession({ version, onDone }) {
     await new Promise((r) => setTimeout(r, 1800)); // let "Time" be heard, and the last little picture be packed
     const [film, drawn] = await Promise.all([s.film?.stop(), s.drawn?.stop()]); shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';
     try { await saveRound(round); await savePoints(round.id, points); } catch { oops = 'This round could not be saved to disk.'; }
-    if (s.record && !oops) try { round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); if (drawn) round.drawn = await saveVideo(round.id, s.drawn.kind, drawn, true).catch(() => { oops = 'The video is saved, but the one with the tracker on it could not be.'; }); await saveRound(round); } catch (e) { delete round.video; delete round.drawn; oops = 'The round is saved, but its video could not be.'; }
+    if (s.record && !oops) try { round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); if (drawn) round.drawn = await saveVideo(round.id, s.drawn.kind, drawn, true).catch(() => { oops = 'The video is saved, but the one with the tracker on it could not be.'; }); if (round.drawn) round.drawnAt = +(s.zero - s.drawn.recorder.from).toFixed(3); await saveRound(round); } catch (e) { delete round.video; delete round.drawn; delete round.drawnAt; oops = 'The round is saved, but its video could not be.'; }
     done.current({ round, shots, points, coach: c, oops });
   }
   return { view, video, start, stop };

@@ -8,6 +8,7 @@ const ICONS = {
   update: 'M12 4 V15 M7 10.5 L12 15.5 L17 10.5 M5 20 H19',
   cross: 'M6 6 L18 18 M18 6 L6 18',
   camera: 'M4 8 H8 L9.5 5.5 H14.5 L16 8 H20 V19 H4 Z M12 10 A3.5 3.5 0 1 1 11.99 10',
+  film: 'M4 5 H20 V19 H4 Z M10 9 L15 12 L10 15 Z',
   folder: 'M3.5 6 H9.5 L11.5 8.5 H20.5 V19 H3.5 Z',
   sound: 'M4 9.5 V14.5 H8 L13 19 V5 L8 9.5 Z M16.5 9 A4.5 4.5 0 0 1 16.5 15',
   stop: 'M7 7 H17 V17 H7 Z',

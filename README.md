@@ -10,12 +10,15 @@ Six punches (jab, cross, hooks and uppercuts from both hands) in 31 combos, from
 
 It is still proving one thing: can a webcam judge punches well enough that you agree with it 9 times in 10? After a round you can say whether each tick or cross was right.
 
+You can also pick any video you already have, and get a copy with the tracker drawn on.
+
 ## How it works
 
 - **Tracker.** Google's MediaPipe finds 33 points on your body in every webcam picture, on your PC.
 - **Judge.** A small model (`web/src/model/taught.json`) looks at 0.4 seconds of those points and says how much it looks like a punch from each hand. `web/src/model/judge.js` turns that into punches, and punches into a tick or a cross.
 - **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns which hand leads from three jabs and three crosses, then runs the round.
 - **Combos.** They are all in `web/src/model/combos.json`. The voice is recorded from that same list when the app is built.
+- **Drawing on a video.** `web/src/hooks/onVideo.js` reads the file picture by picture with [Mediabunny](https://mediabunny.dev), tracks each one, and writes a new MP4.
 - **Program.** A small Go server (`server/`) shows the app in its own window and keeps your rounds in `%APPDATA%\EliteFight\rounds` and your videos in `Videos\Elite Fight`. It answers your PC only.
 
 Videos stay on your PC, and no microphone is used. Nothing is sent anywhere except the check for a newer version. The body tracker would send usage counts to Google, and the app blocks that.

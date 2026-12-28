@@ -1,7 +1,9 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
-New in 0.3.0:
+New in 0.4.0:
 
+- **Add the tracker to a video you already have.** Pick any video on the home screen and you get a copy with the lines and glove dots drawn on, in your `Videos\Elite Fight` folder. Your own video is not changed, and nothing is uploaded. MP4, MOV, WebM and MKV work, sideways phone videos too.
+- Rounds you recorded before this version have an **Add tracker** button, which puts the calls and ticks on as well.
 - **Every round now saves two videos** in your `Videos\Elite Fight` folder: one plain, and one ending in **with tracker** that has the lines, the glove dots, the call and its tick or cross drawn on. Both have the coach's voice in them. Deleting a round in the app deletes both.
 
 New in 0.2.0:
