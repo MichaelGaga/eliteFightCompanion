@@ -35,7 +35,7 @@ function useKept(name, first) {
 }
 
 export function App() {
-  const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [set, setSet] = useKept('set', 'mix'), [record, setRecord] = useKept('record', true), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
+  const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [set, setSet] = useKept('set', 'mix'), [record, setRecord] = useKept('record', true), [hear, setHear] = useKept('hear', true), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
   const state = info?.update?.state;
   const load = useCallback(() => call('/api/host/info').then((i) => { setInfo(i); setLost(false); }, () => setLost(true)), []);
   const loadRounds = useCallback(() => call('/api/rounds').then(setRounds, () => {}), []);
@@ -50,7 +50,7 @@ export function App() {
   }, [state, load]);
   const full = (on) => { const d = document; if (on && !d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); if (!on && d.fullscreenElement) d.exitFullscreen?.().catch(() => {}); };
   const session = useSession({ version: info?.version, onDone: (x) => { full(false); setLast(x); setScreen('review'); loadRounds(); } });
-  const begin = (keep) => { full(true); setScreen('train'); session.start({ set, record, keep }); };
+  const begin = (keep) => { full(true); setScreen('train'); session.start({ set, record, hear, keep }); };
   const watch = (round) => call(`/api/rounds/${round.id}/points`).catch(() => null).then((points) => { setLast({ round, points, whole: true }); setScreen('review'); });
   const home = () => { session.stop(); full(false); setScreen('home'); loadRounds(); };
   const picker = useRef(null), pick = () => picker.current.click(), [film, setFilm] = useState(null); // a video to put the tracker on
@@ -64,14 +64,14 @@ export function App() {
   if (ended || lost && screen === 'home') return <div className="off"><Mark /><h1>{ended ? 'Elite Fight is closed' : 'Elite Fight has stopped'}</h1><p>Open it again from the icon on your desktop.</p></div>;
   if (!info) return <div className="off"><Mark /><p>Starting…</p></div>;
   return <>
-    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ set, record, camera: id })} onRetry={() => session.start({ set, record })} /></div>
+    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ set, record, hear, camera: id })} onRetry={() => session.start({ set, record, hear })} /></div>
     {screen !== 'train' && <div className="shell">
       <header className="top"><Mark /><p className="grow">Companion {info.version}</p>
         {screen !== 'home' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
         <Button look="ondark" icon="update" onClick={() => act({ do: 'check' })}>Check for updates</Button><Button look="ondark" onClick={quit}>Close</Button></header>
       <UpdateBar u={info.update} version={info.version} act={act} />
       {oops && <p className="strip" role="alert">{oops}</p>}
-      {screen === 'home' && <Home rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} space={info.videoSize} onStart={() => begin()} onWatch={watch} onFolder={openFolder} onPick={pick} onDraw={drawRound} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      {screen === 'home' && <Home rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} hear={hear} onHear={setHear} space={info.videoSize} onStart={() => begin()} onWatch={watch} onFolder={openFolder} onPick={pick} onDraw={drawRound} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
       <input ref={picker} type="file" accept="video/*,.mkv,.mov" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) draw(f, rounds.find((r) => r.video === f.name && !r.drawn)); }} />
       {screen === 'overlay' && film && <Overlay key={film.n} {...film} onPick={pick} onFolder={openFolder} onHome={home} />}
       {screen === 'review' && last && <Review key={last.round.id} {...last} onAgain={last.coach && (() => begin(last.coach))} onHome={home} />}

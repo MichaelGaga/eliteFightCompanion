@@ -13,6 +13,7 @@ const TROUBLE = {
 function Big({ v }) {
   const say = (title, text) => <><h1>{title}</h1>{text && <p>{text}</p>}</>;
   if (v.at === 'camera') return say('Press Allow', 'Your browser asks once if this app may use the camera.');
+  if (v.at === 'loading' && v.hear === 'asking') return say('Press Allow', 'If it asks about the microphone. It is only to hear your punches land.');
   if (v.at === 'loading') return say('Getting ready', 'Starting the body tracker.');
   if (v.step === 'find') return say(...(TIPS[v.tip] || TIPS.hold));
   if (v.step === 'jabs') return say('Throw 3 jabs', 'One at a time, at the bag.');
@@ -28,7 +29,7 @@ function Big({ v }) {
 export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
-  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['I can see your bag move', true]] : [])];
+  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['I can see your bag move', true]] : []), ...(v.hears ? [['I can hear your punches', true]] : [])];
   return <div className={`train ${tint}`}>
     <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
@@ -41,7 +42,7 @@ export function Train({ session, onStop, onCamera, onRetry }) {
       </section>
     </div>
     <footer>
-      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}</p></>
+      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}{v.hears && <><Icon name="sound" />Hearing your punches</>}</p></>
         : rows ? rows.map(([name, ok]) => <p key={name} className={`checkRow ${ok ? 'ok' : ''}`}><Icon name={ok ? 'check' : 'next'} />{name}</p>) : <p className="note">The video stays on this PC.</p>}
       {v.perSecond > 0 && <p className={`speed ${v.perSecond < 14 ? 'slow' : ''}`}>{v.perSecond} pictures a second{v.perSecond < 14 ? '. That is slow: close other apps or add light' : ''}</p>}
     </footer>

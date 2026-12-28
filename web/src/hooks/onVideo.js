@@ -1,7 +1,9 @@
 // Draws the tracker onto a video that already exists. Goes through the file picture by picture, so none is skipped on a slow PC.
 import { callAt } from '../model/calls.js';
 import { saveOther, saveRound, saveVideo } from '../model/store.js';
+import { Gloves, dressed } from '../model/gloves.js';
 import { overlay } from '../ui/overlay.js';
+import { shrink, smallFor } from './small.js';
 import { Tracker } from './tracker.js';
 
 const BIGGEST = 1920, STOPPED = 'stopped';
@@ -17,13 +19,14 @@ export async function drawOnVideo({ file, round, canvas, onPercent, signal }) {
     const track = await input.getPrimaryVideoTrack().catch(() => null); check(); if (!track || !(await track.canDecode())) throw new Error(cannot);
     const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), k = Math.min(1, BIGGEST / Math.max(w, h)), even = (x) => Math.max(2, Math.round((x * k) / 2) * 2), W = even(w), H = even(h);
     canvas.width = W; canvas.height = H; const g = canvas.getContext('2d', { alpha: false }); await tracker.start(canvas, true); check();
-    let all = 0, found = 0; const target = new BufferTarget();
+    let all = 0, found = 0; const gloves = new Gloves(), peek = smallFor(W, H); const target = new BufferTarget();
     work = await Conversion.init({
       input, output: new Output({ format: new Mp4OutputFormat(), target }),
       video: { codec: 'avc', quality: new Quality('high'), width: W, height: H, fit: 'fill', forceTranscode: true, allowTransformationMetadata: false,
         process: (picture) => {
           picture.draw(g, 0, 0, W, H); const body = tracker.look(canvas, picture.timestamp * 1000, W, H); all++; if (body) found++;
-          overlay(g, W, H, body?.p, round?.lead || 'L', round ? callAt(round.calls, picture.timestamp - (round.videoAt || 0)) : null); return canvas;
+          const seen = dressed(gloves, shrink(peek, canvas), body?.p, W, H, round?.bag);
+          overlay(g, W, H, seen, round?.lead || 'L', round ? callAt(round.calls, picture.timestamp - (round.videoAt || 0)) : null); return canvas;
         } },
     });
     check(); if (!work.isValid || !work.utilizedTracks.some((t) => t.isVideoTrack())) throw new Error(cannot);

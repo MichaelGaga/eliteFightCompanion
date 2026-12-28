@@ -23,6 +23,6 @@ export class Sound {
     if (what === 'clap') [0, 0.16].forEach((at) => this.tone(1900, 900, at, 0.05, 0.5, 'triangle'));
     if (what === 'bell') [0, 0.32, 0.64].forEach((at) => [1, 2.76, 5.4].forEach((k, i) => this.tone(620 * k, 612 * k, at, 1.3 / (i + 1), 0.3 / (i + 1))));
   }
-  track() { const d = this.ctx.createMediaStreamDestination(); this.out.connect(d); return d.stream.getAudioTracks(); } // the same sound, for the recording. No microphone is used.
+  track() { const d = this.ctx.createMediaStreamDestination(); this.out.connect(d); return d.stream.getAudioTracks(); } // the same sound, for the recording. The microphone is never in it.
   close() { this.ctx.close().catch(() => {}); }
 }

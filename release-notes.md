@@ -1,5 +1,11 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.6.0:
+
+- **It keeps hold of your hands when you guard.** It learns what your gloves look like while your arms are up or hanging, then looks for the gloves themselves. A hand it can't see stays where it was and shows as a ring instead of a dot.
+- **It listens for the thud.** A hit makes a sound, so the microphone now backs up the camera. It only counts once the thuds line up with punches the camera is sure of, so a noisy room can't fool it. This helps most with a bag that never moves.
+- **Your microphone, your call.** Windows or the app may ask once: press Allow. It only measures how loud the room is, and no sound is recorded. There is a switch on the home screen, **Listen for your punches**. Without a microphone everything works as before.
+
 New in 0.5.0, from the first real round on a real bag:
 
 - **It watches your bag, not just your arms.** A bag only jumps when something hits it, so a tick now comes when the punch lands, not when your gloves twitch. It finds the bag by itself while you throw the three jabs and three crosses, and draws a blue dashed box where it sees it.
@@ -22,4 +28,4 @@ New in 0.2.0:
 - Each punch lights up as it lands, so in a combo you can see which one was missed. From three punches up, a tick with a yellow word means it did not see that one.
 - It checks which hand and the order. It can't tell a hook from an uppercut yet, so that part is on you.
 
-Videos never leave your PC. No microphone is used. Windows may say it does not know the app: press **More info**, then **Run anyway**.
+Videos never leave your PC, and the microphone is never recorded. Windows may say it does not know the app: press **More info**, then **Run anyway**.

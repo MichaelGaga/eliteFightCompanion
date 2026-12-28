@@ -15,7 +15,7 @@ export function Film({ round, frames, clip, onCall }) {
     id = requestAnimationFrame(each); return () => cancelAnimationFrame(id);
   }, [off]);
   const live = callAt(round.calls, t), told = live?.done;
-  let body = null; if (frames?.length) { let a = 0, b = frames.length - 1; while (a < b) { const m = (a + b) >> 1; if (frames[m][0] < t) a = m + 1; else b = m; } const f = frames[a]; if (Math.abs(f[0] - t) < 0.15) body = Array.from({ length: 33 }, (_, i) => [f[1][i * 3] / W, f[1][i * 3 + 1] / H]); }
+  let body = null; if (frames?.length) { let a = 0, b = frames.length - 1; while (a < b) { const m = (a + b) >> 1; if (frames[m][0] < t) a = m + 1; else b = m; } const f = frames[a]; if (Math.abs(f[0] - t) < 0.15) { body = Array.from({ length: 33 }, (_, i) => [f[1][i * 3] / W, f[1][i * 3 + 1] / H, 1]); if (f[3]) [15, 16].forEach((i, n) => { body[i] = [f[3][n * 3] / W, f[3][n * 3 + 1] / H, f[3][n * 3 + 2]]; }); } }
   const jump = (to) => { v.current.currentTime = off + to; };
   useEffect(() => { if (live && onCall) onCall(live.n); }, [live?.n]);
   if (bad) return <div className="replay" style={{ aspectRatio: `${W} / ${H}` }}><p>The video for this round is not in the videos folder any more.</p></div>;

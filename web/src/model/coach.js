@@ -32,7 +32,7 @@ export class Coach {
   // Learned already in this sitting: go straight to "gloves up".
   again() { this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
 
-  // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, w, h }.
+  // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, width, height }.
   picture(t, body, W, H, grey) {
     const gap = this.t === null ? 0 : Math.min(0.5, t - this.t); this.t = t; let hits = [];
     if (body) {
@@ -40,9 +40,28 @@ export class Coach {
       this.seenAt = t;
       if (this.judge) { const now = this.judge.add(t, body.p, body.w); this.judged = [...(this.judged || []), ...now].slice(-40); hits = now.flatMap((m) => this.punches.add(m)); }
     }
-    if (this.watcher && grey) { const was = this.onBag, felt = this.watcher.add(t, grey.data, grey.w, grey.h, body && body.p.map((q) => [(q[0] * grey.w) / W, (q[1] * grey.h) / H]), this.judged); this.arms = hits; if (was) hits = felt; else this.arms = null; }
+    if (this.watcher && grey) { const was = this.onBag, felt = this.watcher.add(t, grey.data, grey.width, grey.height, body && body.p.map((q) => [(q[0] * grey.width) / W, (q[1] * grey.height) / H]), this.judged, this.thud); this.arms = hits; if (was) hits = felt; else this.arms = null; }
+    if (this.ear && this.judge) hits = this.listen(t, hits);
     const s = body ? stand(body.p, W, H) : null;
     this[this.step]?.(t, s, hits, gap);
+  }
+
+  // Sound says when, never which hand. It first has to prove itself on punches the camera is sure of.
+  get thud() { return this.ear?.trusted ? (t) => !!this.ear.at(t) : null; }
+  listen(t, hits) {
+    this.asked = [...(this.asked || []), ...hits.filter((e) => e.p >= 0.5).map((e) => e.t)]; while (this.asked[0] < t - 0.45) this.ear.learn(this.asked.shift());
+    const ear = this.ear, out = (at) => Math.max(0, ...this.judged.filter((m) => Math.abs(m.t - at) <= 0.15).map((m) => Math.max(m.L, m.R)));
+    if (t > (this.sampled || 0) + 0.25) { this.sampled = t; ear.any(out(t - 0.4) > 0.5); }
+    // Each thud once, when the arms around it are known.
+    const thuds = ear.spikes.filter((s) => !s.done && s.t - ear.delay < t - 0.24).filter((s) => { s.done = true; return ear.punchy(s); }).map((s) => { const at = s.t - ear.delay, arm = out(at); if (t - at < 1) ear.thud(arm > 0.5, s.loud); return { at, arm }; });
+    // No bag to go by: a thud with an arm going out is a hit, and an arm that only twitched makes no sound.
+    if (!this.arms && ear.leads) return thuds.filter((x) => x.arm > 0.25).map((x) => this.watcher.hand(x.at)).filter(Boolean);
+    if (!ear.trusted || !this.arms) return hits;
+    // Mid combo the bag missed one, but there was a thud and an arm went with it.
+    const last = this.watcher.hits.at(-1)?.t ?? -9;
+    const free = (e) => !this.watcher.hits.some((h) => Math.abs(h.t - e.t) < 0.2);
+    this.late = [...(this.late || []), ...this.arms.filter((e) => e.p >= 0.4)]; const now = this.late.filter((e) => e.t < t - 0.3 && e.t - last > 0 && e.t - last < 0.9 && ear.at(e.t, 0.07) && free(e)); this.late = this.late.filter((e) => e.t >= t - 0.3);
+    return [...hits, ...now].sort((a, b) => a.t - b.t);
   }
 
   find(t, s) {

@@ -7,7 +7,7 @@ export function overlay(g, W, H, p, lead, call, bag) {
   if (bag) { g.strokeStyle = BAG; g.lineWidth = k * 0.6; g.setLineDash([k * 2, k * 1.4]); g.beginPath(); g.roundRect(bag[0] * W, bag[1] * H, bag[2] * W, bag[3] * H, k * 1.5); g.stroke(); g.setLineDash([]); }
   if (p) {
     g.strokeStyle = '#ffffffd9'; g.lineWidth = k * 0.9; g.lineCap = 'round'; g.beginPath(); for (const [a, b] of LINES) { g.moveTo(p[a][0], p[a][1]); g.lineTo(p[b][0], p[b][1]); } g.stroke();
-    for (const [i, h] of HANDS) { g.fillStyle = dot(h, lead); g.beginPath(); g.arc(p[i][0], p[i][1], k * 2.6, 0, 7); g.fill(); }
+    for (const [i, h] of HANDS) { g.fillStyle = dot(h, lead); g.beginPath(); g.arc(p[i][0], p[i][1], k * 2.6, 0, 7); if (p[i][2] === 0) { g.strokeStyle = dot(h, lead); g.lineWidth = k * 0.7; g.stroke(); } else g.fill(); }
   }
   if (call) words(g, call, k, W, H);
 }

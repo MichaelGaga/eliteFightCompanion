@@ -1,4 +1,4 @@
-// Records the round: a picture with the coach's voice, bell and ticks. No microphone. It goes to this PC's Videos folder.
+// Records the round: a picture with the coach's voice, bell and ticks. Never the microphone. It goes to this PC's Videos folder.
 import { overlay } from '../ui/overlay.js';
 
 const KINDS = [['video/mp4;codecs="avc1.42E01F,mp4a.40.2"', 'mp4'], ['video/mp4;codecs="avc1.42E01F,opus"', 'mp4'], ['video/webm;codecs="vp8,opus"', 'webm']];
