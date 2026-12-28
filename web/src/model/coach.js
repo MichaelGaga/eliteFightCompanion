@@ -8,7 +8,7 @@ import { Reach } from './reach.js';
 import { FORM, Form } from './form.js';
 
 export const ROUND = 120;
-export const TIME = { hear: 0.4, first: 3, each: 1.3, breath: 1.1 }; // seconds: to hear the call, to start, between punches, and to stand still before the next call
+export const TIME = { hear: 0.4, first: 3, each: 1.3, breath: 1.1, most: 9 }; // seconds: to hear the call, to start, between punches, to stand still before the next call, and at most for one call
 const MUST = [0, 11, 12, 23, 24, 27, 28], other = (h) => (h === 'L' ? 'R' : 'L');
 
 // What the camera makes of where he stands. p: 33 points as [x, y, seen], in picture sizes.
@@ -127,7 +127,7 @@ export class Coach {
     if (this.onBag && hits.length && t < (this.settled ?? 0) + 6) this.next = Math.max(this.next, hits.at(-1).t + TIME.breath); // let him finish before the next one
     if (c && !c.done) {
       for (const e of this.arms || []) if (e.t > c.at + TIME.hear) c.arms.push(e);
-      for (const e of hits) if (e.t > c.at + TIME.hear && e.t <= c.until && !c.done) { c.seen.push({ hand: e.hand, ...(e.either && { either: true }), t: +(e.t - c.at).toFixed(2), p: +e.p.toFixed(2) }); const n = c.verdict.n; c.verdict.strict = !this.onBag; const over = c.verdict.add(e); if (c.verdict.n > n) c.until = c.verdict.near ? e.t + 0.6 : Math.max(c.until, e.t + TIME.each); c.hits = [...c.verdict.hits]; if (over) this.settle(c, t); }
+      for (const e of hits) if (e.t > c.at + TIME.hear && e.t <= c.until && !c.done) { c.seen.push({ hand: e.hand, ...(e.either && { either: true }), t: +(e.t - c.at).toFixed(2), p: +e.p.toFixed(2) }); const n = c.verdict.n; c.verdict.arms = !this.onBag; const over = c.verdict.add(e); if (c.verdict.near && !c.verdict.crowded) c.until = e.t + 0.6; else if (c.verdict.n > n || c.verdict.arms) c.until = Math.max(c.until, Math.min(e.t + TIME.each, c.at + TIME.most)); c.hits = [...c.verdict.hits]; if (over) this.settle(c, t); }
       if (!c.done && this.armsSay(c, t)) this.settle(c, t);
       if (!c.done && t > c.until + 0.3) { c.verdict.over(); this.settle(c, t); }
     }
@@ -135,14 +135,14 @@ export class Coach {
     if (this.now && !this.now.done || t < this.next) return;
     if (this.left <= 0) { this.now = null; this.go('done', t); this.sound('bell'); this.speak('time', t); return; }
     const call = this.line.next(1 - this.left / this.seconds), hands = handsOf(call, this.lead), long = this.speak(call, t);
-    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first, seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure) };
+    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first, seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure, this.lead) };
   }
   // The bag took a hit but not every one showed on it, and he has stopped: his arms may say the rest. Only arms that moved as the bag was hit count.
   armsSay(c, t) {
     if (c.verdict.done || !c.arms.length || t < Math.max(c.at + (c.seen.at(-1)?.t || 0), c.arms.at(-1).t) + 0.65) return false;
     const clear = c.arms.filter((e) => e.p >= 0.5); if (!c.verdict.n && (c.seen.length || clear.length < 2 || !this.watcher.stirred(clear[0].t, t))) return false; // not one hit felt: only a whole combo, clear to see, on a bag that did move
     const from = c.seen.length ? c.at + c.seen[0].t - 0.5 : 0, felt = c.seen.map((e) => ({ ...e, t: c.at + e.t })), arms = c.arms.filter((e) => e.t > from), more = arms.filter((e) => e.p >= 0.5 && !felt.some((h) => Math.abs(h.t - e.t) < 0.25 || (h.either || h.hand === e.hand) && e.t > h.t && e.t - h.t < 0.42)); // an arm can still be on its way back when the bag has long felt it
-    for (const list of [arms, [...felt, ...more].sort((a, b) => a.t - b.t)]) { const v = new Verdict(c.hands, this.sure); for (const e of list) v.add(e); if (v.done?.ok) { c.verdict = v; c.hits = [...v.hits]; return true; } }
+    for (const list of [arms, [...felt, ...more].sort((a, b) => a.t - b.t)]) { const v = new Verdict(c.hands, this.sure, this.lead); v.arms = true; for (const e of list) v.add(e); if (v.done?.ok) { c.verdict = v; c.hits = [...v.hits]; return true; } }
     return false;
   }
   settle(c, t) {

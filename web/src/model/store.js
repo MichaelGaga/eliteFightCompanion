@@ -5,6 +5,8 @@ export async function call(path, body, method) {
   return r.json();
 }
 export const saveRound = (round) => call(`/api/rounds/${round.id}`, round);
+// Changes a few things about a round, whatever else has been saved about it since.
+export const changeRound = async (id, more) => { const now = (await call('/api/rounds')).find((r) => String(r.id) === String(id)); if (now) await saveRound({ ...now, ...more }); };
 const sendFilm = async (path, film) => { // straight from memory to disk, never as text
   const r = await fetch(path, { method: 'POST', headers: { 'X-EliteFight': '1' }, body: film }); if (!r.ok) throw new Error(await r.text()); return (await r.json()).video;
 };

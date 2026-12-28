@@ -2,7 +2,7 @@
 import { PUNCH, formText, split } from '../model/calls.js';
 import { BAG, HANDS, LINES, dot, headOf } from './Body.jsx';
 
-export function overlay(g, W, H, p, lead, call, bag, chin) {
+export function overlay(g, W, H, p, lead, call, bag, chin, note) {
   const k = Math.min(W, H) / 100;
   if (bag) { g.strokeStyle = BAG; g.lineWidth = k * 0.6; g.setLineDash([k * 2, k * 1.4]); g.beginPath(); g.roundRect(bag[0] * W, bag[1] * H, bag[2] * W, bag[3] * H, k * 1.5); g.stroke(); g.setLineDash([]); }
   if (p) {
@@ -11,6 +11,7 @@ export function overlay(g, W, H, p, lead, call, bag, chin) {
     for (const [i, h] of HANDS) { g.fillStyle = dot(h, lead); g.beginPath(); g.arc(p[i][0], p[i][1], k * 2.6, 0, 7); if (p[i][2] === 0) { g.strokeStyle = dot(h, lead); g.lineWidth = k * 0.7; g.stroke(); } else g.fill(); }
   }
   if (call) words(g, call, k, W, H);
+  if (note) { g.font = `500 ${k * 2.6}px "Inter Variable", Inter, sans-serif`; g.textBaseline = 'alphabetic'; g.fillStyle = '#ffffffcc'; g.fillText(note, k * 2, k * 4); }
 }
 // Chin and guard, in small tags above the call.
 function tags(g, form, k, x0, y0) {

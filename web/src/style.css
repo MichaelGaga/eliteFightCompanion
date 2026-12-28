@@ -63,3 +63,4 @@ body { min-height: 100vh; } [hidden] { display: none !important; }
 .tags { display: inline-flex; flex-wrap: wrap; gap: 8px; } .tags span { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 5px 13px 5px 9px; font-size: 15px; font-weight: 600; } .tags .yes { background: #D8F6EC; color: #00563F; } .tags .no { background: #FFE0E3; color: #8E1522; }
 .formRow { min-height: 52px; } .formRow .tags { justify-content: center; } .formRow .tags span { font-size: clamp(20px, 1.9vw, 30px); padding: 8px 20px 8px 14px; } .over .tags { display: flex; margin-top: 6px; } .over .tags span { font-size: 14px; padding: 3px 11px 3px 7px; } .figures { flex-wrap: wrap; gap: 14px 32px; }
 .above { flex-wrap: wrap; } .above .tags { margin-left: auto; }
+.label { font-size: 17px; font-weight: 600; } .small2 button { min-height: 44px; padding: 0 20px; font-size: 16px; }

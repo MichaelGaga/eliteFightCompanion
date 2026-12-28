@@ -67,29 +67,38 @@ export class Punches {
 
 // One call: did the hands do what was asked, in order? hands: like ['L', 'R', 'L']. Give it every punch from the call onwards.
 // The camera loses about one punch in ten in a fast combo, so from three punches up one may go unseen. It still ticks, and says which.
-export const RULES = { sure: 0.2, next: 0.15, wrong: 0.6, skip: 0.3 };
+export const RULES = { sure: 0.2, next: 0.15, wrong: 0.6, skip: 0.3, clear: 0.5 };
 export class Verdict {
-  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, rules = RULES) { Object.assign(this, { hands, sure, rules }); this.hits = hands.map(() => false); this.n = 0; this.last = -9; this.done = null; this.strict = false; }
+  // lead: his lead hand. arms: true while only his arms can say what he threw, not the bag.
+  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, lead = null, rules = RULES) { Object.assign(this, { hands, sure, lead, rules }); this.hits = hands.map(() => false); this.n = 0; this.last = -9; this.done = null; this.arms = false; this.near = false; this.all = []; }
   get missed() { return this.hits.slice(0, this.n).filter((x) => !x).length; }
-  land(i, punch) {
-    this.hits[i] = true; this.n = i + 1; this.last = punch.t;
-    if (this.n === this.hands.length) { if (this.missed && this.strict) this.near = true; else this.done = { ok: true, why: this.missed ? 'near' : 'clean', at: punch.t }; } // strict, when his arms are clear to see: one unseen, so wait a moment in case he threw them in another order
-  }
+  need(i) { return i ? Math.min(this.sure[this.hands[i]], this.rules.next) : this.sure[this.hands[i]]; } // mid combo, a fainter one will do
   add(punch) {
     if (this.done) return this.done;
-    const { hands, n, rules } = this, need = (i) => (i ? Math.min(this.sure[hands[i]], rules.next) : this.sure[hands[i]]); // mid combo, a fainter one will do
-    if (punch.t - this.last <= 0.08) return null;
-    if (this.near && (punch.either || punch.p < 0.5)) return null;
-    if (this.near) return (this.done = { ok: false, why: 'order', at: punch.t }); // the right number of punches, but not the ones asked for
-    if (punch.either) { this.land(n, punch); return this.done; } // it landed, but which hand is too close to say: he gets the benefit of the doubt
-    if (punch.hand === hands[n]) { if (punch.p >= need(n)) this.land(n, punch); }
+    const { hands, n, rules } = this; if (punch.t - this.last <= 0.08) return null;
+    this.all.push(punch); if (this.arms) return this.read();
+    if (punch.either) this.land(n, punch); // it landed, but which hand is too close to say: he gets the benefit of the doubt
+    else if (punch.hand === hands[n]) { if (punch.p >= this.need(n)) this.land(n, punch); }
     else if (hands.length > 2 && !this.missed && punch.hand === hands[n + 1] && punch.p >= rules.skip) this.land(n + 1, punch);
     else if (!n && hands.length < 3 && punch.p >= rules.wrong) this.done = { ok: false, why: 'hand', at: punch.t };
     return this.done;
   }
+  land(i, punch) { this.hits[i] = true; this.n = i + 1; this.last = punch.t; if (this.n === this.hands.length) this.done = { ok: true, why: this.missed ? 'near' : 'clean', at: punch.t }; }
+  // Going by his arms alone. A lead hand that paws at the bag to find the distance looks like a jab, so one too many of those is no mistake. And nothing is wrong until he has had his time.
+  read() {
+    const walk = (want) => { // the call, one after the other, with whatever else came in between
+      let i = 0, extra = 0, at = null, was = null; const got = []; for (const e of this.all) { const twice = was && was.hand === e.hand && e.t - was.t < 0.35; was = e; if (i < want.length && (e.either || e.hand === this.hands[want[i]]) && e.p >= this.need(want[i])) { got.push(want[i++]); at = e.t; } else if (!e.either && !twice && e.p >= this.rules.clear) extra += e.hand === this.lead ? 1 : 100; } return { got, extra, at };
+    };
+    const every = this.hands.map((_, i) => i), full = walk(every); this.last = this.all.at(-1).t; this.hits = every.map((i) => full.got.includes(i)); this.n = full.got.length; this.near = false;
+    if (full.got.length === every.length && full.extra < 100) return (this.done = { ok: true, why: 'clean', at: full.at });
+    if (every.length > 2) for (const skip of every) { const want = every.filter((i) => i !== skip), one = walk(want); if (one.got.length === want.length) { this.near = true; this.crowded = one.extra > 0; this.hits = every.map((i) => i !== skip); this.n = every.length; break; } } // one short: wait a moment in case he is not done, or threw them in another order
+    return null;
+  }
   over() {
     if (this.done) return this.done;
-    const lost = this.hits.filter((x) => !x).length;
+    const lost = this.hits.filter((x) => !x).length, first = this.all.find((e) => !e.either && e.p >= this.rules.wrong);
+    if (this.arms && this.near) return (this.done = this.crowded ? { ok: false, why: 'order', at: this.last } : { ok: true, why: 'near', at: this.last });
+    if (this.arms && this.hands.length < 3 && first && first.hand !== this.hands[0]) return (this.done = { ok: false, why: 'hand', at: first.t });
     return (this.done = lost === 1 && this.hands.length > 2 ? { ok: true, why: 'near', at: this.last } : { ok: false, why: lost < this.hands.length ? 'half' : 'none', at: null });
   }
 }

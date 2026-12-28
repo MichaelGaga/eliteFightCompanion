@@ -2,10 +2,12 @@
 import { SETS, combosIn } from '../model/calls.js';
 
 export const LINES = [...new Set(Object.keys(SETS).flatMap(combosIn)), 'back', 'closer', 'side', 'stretch', 'bend', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time', 'chin', 'hands', 'both'];
-const file = (line) => `/say/${line.replaceAll(' ', '-')}.wav`;
+export const VOICES = { man: 'Man', woman: 'Woman' };
+const file = (who, line) => `/say/${VOICES[who] ? who : 'man'}/${line.replaceAll(' ', '-')}.wav`;
+let sample; export const hearVoice = (who) => { sample?.pause(); sample = new Audio(file(who, 'jab cross')); sample.play().catch(() => {}); };
 export class Sound {
   constructor() { this.ctx = new AudioContext(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); this.voice = {}; this.playing = null; }
-  async load() { await Promise.all(LINES.map(async (k) => { const r = await fetch(file(k)); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
+  async load(who) { await Promise.all(LINES.map(async (k) => { const r = await fetch(file(who, k)); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
   wake() { return this.ctx.resume(); }
   say(line) { // answers how long it takes to say
     const b = this.voice[line]; if (!b) return 0;

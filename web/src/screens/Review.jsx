@@ -1,7 +1,7 @@
 // After the round: watch each call again and say whether the camera was right. That is the whole point of this first test.
 import { useEffect, useState } from 'react';
 import { formScore, formText, nameOf, score, whyText } from '../model/calls.js';
-import { saveRound } from '../model/store.js';
+import { changeRound } from '../model/store.js';
 import { Body } from '../ui/Body.jsx';
 import { Film } from '../ui/Film.jsx';
 import { Bar, Button, Card, Icon, Tags } from '../ui/parts.jsx';
@@ -19,9 +19,9 @@ function Replay({ call, shots, lead, size, chin }) {
   return <div className={`replay ${punch ? 'hit' : ''}`} style={{ aspectRatio: `${W} / ${H}` }}>{s ? <><img src={s.url} alt="" /><div className="flip"><Body p={s.p} W={W} H={H} lead={lead} chin={chin} /></div></> : <p>No picture for this one</p>}</div>;
 }
 
-export function Review({ round, shots, points, oops, whole: opened, onAgain, onHome }) {
+export function Review({ round, shots, points, oops, whole: opened, drawing, made, onAgain, onHome }) {
   const [checked, setChecked] = useState(round.checked || {}), [at, setAt] = useState(0), [whole, setWhole] = useState(!!opened), calls = round.calls, s = score({ calls, checked }), f = formScore(calls), c = calls[at], left = s.all - s.checked;
-  const save = (next) => { setChecked(next); saveRound({ ...round, checked: next }).catch(() => {}); };
+  const save = (next) => { setChecked(next); changeRound(round.id, { checked: next }).catch(() => {}); };
   const answer = (agree) => { const next = { ...checked, [c.n]: agree }; save(next); const on = calls.findIndex((x, i) => i > at && !(x.n in next)), first = calls.findIndex((x) => !(x.n in next)); if (on >= 0) setAt(on); else if (first >= 0) setAt(first); };
   const rest = () => save(Object.fromEntries(calls.map((x) => [x.n, checked[x.n] ?? true])));
   const rate = s.checked ? s.agreed / s.checked : 0, pass = !left && rate >= 0.9;
@@ -40,6 +40,7 @@ export function Review({ round, shots, points, oops, whole: opened, onAgain, onH
         <Bar value={(100 * s.checked) / s.all} color="#00C896" />
         <p className={left ? 'note' : pass ? 'leaf' : 'bold'}>{left ? `${left} still to check. It passes if you agree with 9 in 10.` : pass ? `It passed. You agreed with ${Math.round(100 * rate)}%.` : `Not there yet. You agreed with ${Math.round(100 * rate)}%, and it needs 90%.`}</p>
         {left > 0 && s.checked > 0 && <Button look="line" onClick={rest}>The other {left} are right</Button>}
+        {drawing !== null && <p className="small">Making the video with the tracker on it: {drawing}%</p>}{made && round.video && <p className="small">Both videos are in your videos folder.</p>}
         {oops && <p className="strip">{oops}</p>}
       </Card>
       <div className="row two">{onAgain && <Button icon="play" onClick={onAgain}>Go again</Button>}<Button look="line" onClick={onHome}>Home</Button></div>

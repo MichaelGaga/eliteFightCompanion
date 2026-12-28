@@ -1,12 +1,12 @@
 #!/bin/bash
 # Builds EliteFight-Setup.exe. Needs Node 22+, Go 1.24+, go-winres and NSIS 3 (makensis, with its amd64 parts as on Ubuntu).
-# Also piper-tts and numpy for the voice, or VOICE=--plain and espeak-ng for a robot one while trying things out.
+# Also piper-tts, faster-whisper and numpy for the voices, or VOICE=--plain and espeak-ng for a robot one while trying things out.
 # Usage: ./build.sh [work folder]     Leaves EliteFight.exe, EliteFight-Setup.exe and EliteFight-Setup.zip there.
 #        ./build.sh <work folder> test   also makes what the tests need, in <work folder>/test
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; work="${1:-$here/.build}"; ver="$(tr -d '[:space:]' < "$here/server/version.txt")"
 mkdir -p "$work/web" "$work/server"; cp -r "$here/web/." "$work/web/"; cp -r "$here/server/." "$work/server/"
-[ -f "$work/web/public/say/jab.wav" ] || python3 "$here/tools/make_voices.py" "$work/web/public/say" $VOICE
+[ -f "$work/web/public/say/man/jab.wav" ] || python3 "$here/tools/make_voices.py" "$work/web/public/say" $VOICE
 (cd "$work/web" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npx vite build --logLevel warn)
 rm -rf "$work/server/dist"; cp -r "$work/web/dist" "$work/server/dist"
 cd "$work/server"

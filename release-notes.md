@@ -1,5 +1,13 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.10.0, from a real round where 8 of 10 crosses were wrong:
+
+- **Pick your coach: a man or a woman.** The choice is on the home screen, and pressing one lets you hear it. Both voices are new and say the calls slower and crisper, tuned for laptop speakers in a noisy room. While the app is built, a listening program checks that every line can be made out.
+- **It keeps watching the bag on a slow PC.** Under 11 pictures a second it used to give up on the bag and go by your arms alone, which is where most of the wrong crosses came from. Now it holds on down to 5.
+- **Measuring your distance is not a jab.** Pawing at the bag with your lead hand before you throw no longer spoils the call.
+- **No cross before you have had your time.** When it goes by your arms alone, it waits until you are done before it says no.
+- **Lighter during the round.** The video with the tracker on it is now made after the round, while you look at your replay, instead of during it. That leaves more of your PC for tracking. It also moves smoothly now, and the top left corner says how many pictures a second were tracked.
+
 New in 0.9.1:
 
 - **It tracks your head.** A ring round your head, and a line that shows which way it tips. When your chin comes up, the ring turns red.

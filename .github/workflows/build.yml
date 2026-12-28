@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -24,7 +24,7 @@ jobs:
       - name: Get the installer maker, the voice and the icon tool
         run: |
           sudo apt-get update -q && sudo apt-get install -yq nsis
-          python3 -m pip install --break-system-packages -q piper-tts numpy
+          python3 -m pip install --break-system-packages -q piper-tts faster-whisper numpy
           go install github.com/tc-hib/go-winres@v0.3.3
       - name: Build
         run: PATH="$PATH:$(go env GOPATH)/bin" ./build.sh "$PWD/.build" test

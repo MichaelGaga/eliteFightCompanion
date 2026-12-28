@@ -9,8 +9,8 @@ const mid = (list) => { const s = [...list].sort((a, b) => a - b); return s[s.le
 export class Bag {
   constructor(side) { this.side = side; this.was = null; this.cells = null; this.box = null; this.x = []; this.arms = []; this.hits = []; this.lastTry = 0; this.rule = { ...HIT }; }
   get found() { return !!this.box; }
-  // Under 11 pictures a second a swing is over before it can be seen starting.
-  get quick() { const x = this.x; return x.length > 5 && (x.at(-1).t - x[0].t) / (x.length - 1) < 0.09; }
+  // Under 5 pictures a second a swing is over before it can be seen starting.
+  get quick() { const x = this.x; return x.length > 5 && (x.at(-1).t - x[0].t) / (x.length - 1) < 0.2; }
 
   // grey: one byte a pixel, w wide, or null. p: his 33 points in small pixels, or null.
   // judged: what the judge made of each hand lately, [{ t, L, R }], 0 to 1.
