@@ -20,7 +20,8 @@ You can also pick any video you already have, and get a copy with the tracker dr
 - **Ear.** `web/public/ear.js` measures loudness 200 times a second, and `web/src/model/ear.js` picks out thuds, ignoring the app's own voice and bell. It gets no say until the thuds line up with punches the camera is sure of.
 - **Reach.** `web/src/model/reach.js` learns where your fist lands, so a feint that stops short does not count. It also decides whether the bag backs up your arms enough to have a say.
 - **Gloves.** `web/src/model/gloves.js` learns the look of your gloves from arms that are raised or hanging, and finds them again when your hands are up at your face. This is for the dots you see.
-- **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns how long your arms are (stretch, then bend), learns which hand leads from three jabs and three crosses, then runs the round.
+- **Form.** `web/src/model/form.js` checks your chin and your guard after each combo, against the guard you showed it at the start. The chin is how far your nose sits above your shoulders. A hand counts as low only when both the body tracker and the glove finder put it there. It never changes a tick.
+- **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns how long your arms are and what your guard looks like (stretch, then guard up with the chin down), learns which hand leads from three jabs and three crosses, then runs the round.
 - **Combos.** They are all in `web/src/model/combos.json`. The voice is recorded from that same list when the app is built.
 - **Drawing on a video.** `web/src/hooks/onVideo.js` reads the file picture by picture with [Mediabunny](https://mediabunny.dev), tracks each one, and writes a new MP4.
 - **Program.** A small Go server (`server/`) shows the app in its own window and keeps your rounds in `%APPDATA%\EliteFight\rounds` and your videos in `Videos\Elite Fight`. It answers your PC only.
@@ -32,6 +33,7 @@ Videos stay on your PC. The microphone only measures how loud the room is, on yo
 - See you from behind the bag. The camera has to be to your side.
 - Tell a hook from an uppercut or a straight punch. It checks which hand landed, and in what order. We tried, and a webcam from the side named them right too rarely to be fair.
 - Always keep the glove dots on dark gloves in front of dark shelves. Light on you or brighter gloves help. The ticks do not hang on the dots.
+- See a hand that is hidden behind your other arm, like the lead hand during a cross. The guard check leaves it out.
 - Kicks, free bag work and phones. Those come later.
 
 ## Build it

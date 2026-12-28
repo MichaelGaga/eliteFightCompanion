@@ -1,13 +1,13 @@
 // After the round: watch each call again and say whether the camera was right. That is the whole point of this first test.
 import { useEffect, useState } from 'react';
-import { nameOf, score, whyText } from '../model/calls.js';
+import { formScore, formText, nameOf, score, whyText } from '../model/calls.js';
 import { saveRound } from '../model/store.js';
 import { Body } from '../ui/Body.jsx';
 import { Film } from '../ui/Film.jsx';
-import { Bar, Button, Card, Icon } from '../ui/parts.jsx';
+import { Bar, Button, Card, Icon, Tags } from '../ui/parts.jsx';
 
 const clipOf = (c) => [c.at - 0.2, c.at + Math.max(2.2, (c.told ?? 2.2) + 0.6)];
-function Replay({ call, shots, lead, size }) {
+function Replay({ call, shots, lead, size, chin }) {
   const [clip, setClip] = useState([]), [i, setI] = useState(0), [W, H] = size;
   useEffect(() => {
     const c = shots.filter((s) => s.t >= clipOf(call)[0] && s.t <= clipOf(call)[1] && s.pic).map((s) => ({ ...s, url: URL.createObjectURL(s.pic) }));  setClip(c); setI(0);
@@ -16,11 +16,11 @@ function Replay({ call, shots, lead, size }) {
     return () => { clearInterval(timer); setClip([]); c.forEach((x) => URL.revokeObjectURL(x.url)); };
   }, [call, shots]);
   const s = clip[i], punch = call.hit !== null && s && Math.abs(s.t - call.at - call.hit) < 0.12;
-  return <div className={`replay ${punch ? 'hit' : ''}`} style={{ aspectRatio: `${W} / ${H}` }}>{s ? <><img src={s.url} alt="" /><div className="flip"><Body p={s.p} W={W} H={H} lead={lead} /></div></> : <p>No picture for this one</p>}</div>;
+  return <div className={`replay ${punch ? 'hit' : ''}`} style={{ aspectRatio: `${W} / ${H}` }}>{s ? <><img src={s.url} alt="" /><div className="flip"><Body p={s.p} W={W} H={H} lead={lead} chin={chin} /></div></> : <p>No picture for this one</p>}</div>;
 }
 
 export function Review({ round, shots, points, oops, whole: opened, onAgain, onHome }) {
-  const [checked, setChecked] = useState(round.checked || {}), [at, setAt] = useState(0), [whole, setWhole] = useState(!!opened), calls = round.calls, s = score({ calls, checked }), c = calls[at], left = s.all - s.checked;
+  const [checked, setChecked] = useState(round.checked || {}), [at, setAt] = useState(0), [whole, setWhole] = useState(!!opened), calls = round.calls, s = score({ calls, checked }), f = formScore(calls), c = calls[at], left = s.all - s.checked;
   const save = (next) => { setChecked(next); saveRound({ ...round, checked: next }).catch(() => {}); };
   const answer = (agree) => { const next = { ...checked, [c.n]: agree }; save(next); const on = calls.findIndex((x, i) => i > at && !(x.n in next)), first = calls.findIndex((x) => !(x.n in next)); if (on >= 0) setAt(on); else if (first >= 0) setAt(first); };
   const rest = () => save(Object.fromEntries(calls.map((x) => [x.n, checked[x.n] ?? true])));
@@ -29,14 +29,14 @@ export function Review({ round, shots, points, oops, whole: opened, onAgain, onH
   return <main className="review">
     <section className="card">
       <div className="row"><h1 className="grow">{c.n}. {nameOf(c.call)}</h1><span className={`badge ${c.ok ? 'yes' : 'no'}`}><Icon name={c.ok ? 'check' : 'cross'} />{whyText(c)}</span></div>
-      {round.video && <div className="sets light" role="radiogroup" aria-label="What to play"><button type="button" role="radio" aria-checked={!whole} className={whole ? '' : 'on'} onClick={() => setWhole(false)}>This call</button><button type="button" role="radio" aria-checked={whole} className={whole ? 'on' : ''} onClick={() => setWhole(true)}>The whole round</button></div>}
-      {whole ? <Film round={round} frames={points?.frames} onCall={(n) => setAt(calls.findIndex((x) => x.n === n))} /> : shots ? <Replay call={c} shots={shots} lead={round.lead} size={round.size} /> : <Film round={round} frames={points?.frames} clip={clipOf(c)} />}
+      <div className="row above">{round.video && <div className="sets light" role="radiogroup" aria-label="What to play"><button type="button" role="radio" aria-checked={!whole} className={whole ? '' : 'on'} onClick={() => setWhole(false)}>This call</button><button type="button" role="radio" aria-checked={whole} className={whole ? 'on' : ''} onClick={() => setWhole(true)}>The whole round</button></div>}<Tags of={formText(c.form)} /></div>
+      {whole ? <Film round={round} frames={points?.frames} onCall={(n) => setAt(calls.findIndex((x) => x.n === n))} /> : shots ? <Replay call={c} shots={shots} lead={round.lead} size={round.size} chin={round.chin} /> : <Film round={round} frames={points?.frames} clip={clipOf(c)} />}
       <h2 className="center">Was the {c.ok ? 'tick' : 'cross'} right?</h2>
       <div className="row two"><Button className="large" icon="check" look={checked[c.n] === true ? 'dark' : 'main'} onClick={() => answer(true)}>Yes, it was right</Button><Button className="large" icon="cross" look={checked[c.n] === false ? 'dark' : 'line'} onClick={() => answer(false)}>No, it was wrong</Button></div>
     </section>
     <div className="col">
       <Card>
-        <div className="figures"><div className="fig"><b>{s.ticks}<i> of {s.all}</i></b><span>ticks this round</span></div><div className="fig"><b>{s.agreed}<i> of {s.checked}</i></b><span>you agreed with</span></div></div>
+        <div className="figures"><div className="fig"><b>{s.ticks}<i> of {s.all}</i></b><span>ticks this round</span></div><div className="fig"><b>{s.agreed}<i> of {s.checked}</i></b><span>you agreed with</span></div>{f.chin.all > 0 && <div className="fig"><b>{f.chin.right}<i> of {f.chin.all}</i></b><span>chin down</span></div>}{f.guard.all > 0 && <div className="fig"><b>{f.guard.right}<i> of {f.guard.all}</i></b><span>guard up</span></div>}</div>
         <Bar value={(100 * s.checked) / s.all} color="#00C896" />
         <p className={left ? 'note' : pass ? 'leaf' : 'bold'}>{left ? `${left} still to check. It passes if you agree with 9 in 10.` : pass ? `It passed. You agreed with ${Math.round(100 * rate)}%.` : `Not there yet. You agreed with ${Math.round(100 * rate)}%, and it needs 90%.`}</p>
         {left > 0 && s.checked > 0 && <Button look="line" onClick={rest}>The other {left} are right</Button>}

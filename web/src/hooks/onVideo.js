@@ -26,7 +26,7 @@ export async function drawOnVideo({ file, round, canvas, onPercent, signal }) {
         process: (picture) => {
           picture.draw(g, 0, 0, W, H); const body = tracker.look(canvas, picture.timestamp * 1000, W, H); all++; if (body) found++;
           const seen = dressed(gloves, shrink(peek, canvas), body?.p, W, H, round?.bag);
-          overlay(g, W, H, seen, round?.lead || 'L', round ? callAt(round.calls, picture.timestamp - (round.videoAt || 0)) : null); return canvas;
+          overlay(g, W, H, seen, round?.lead || 'L', round ? callAt(round.calls, picture.timestamp - (round.videoAt || 0)) : null, null, round?.chin); return canvas;
         } },
     });
     check(); if (!work.isValid || !work.utilizedTracks.some((t) => t.isVideoTrack())) throw new Error(cannot);

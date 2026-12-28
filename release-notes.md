@@ -1,5 +1,15 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.9.0:
+
+- **It tracks your head.** A ring round your head, and a line that shows which way it tips. When your chin comes up, the ring turns red.
+- **Chin check on every combo.** After your punches you see **Chin down** or **Chin up**.
+- **Guard check on every combo.** It looks at the hand that is not punching, and at whether your punching hand comes back. You see **Guard up**, or which hand was low.
+- **It tells you out loud.** "Chin down!" or "Hands up!" when something slipped, never twice running. The next call waits for it.
+- **One pose teaches it all.** After stretching your arms out you hold your guard: gloves up, chin down. That is what right looks like on you, and it measures your arms at the same time.
+- Your tick is still only about the punches. Chin and guard have their own scores, on the screen, in the replay and in the video with the tracker.
+- It is careful: a hand it can't see is left out, and a hand or chin that is only slightly off gets the benefit of the doubt.
+
 New in 0.8.0:
 
 - **A punch has to reach the bag.** It learns where your fist lands from the three jabs and three crosses. A feint, or an arm measuring the distance, no longer counts.

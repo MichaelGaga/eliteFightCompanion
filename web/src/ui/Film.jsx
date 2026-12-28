@@ -1,9 +1,9 @@
 // Plays a round's recording with what the camera saw drawn over it: the dots, the call, each punch as it landed, and the tick or cross.
 // clip: loop one part, [from, to] in round time. Without it, the whole round plays, with sound.
 import { useEffect, useRef, useState } from 'react';
-import { callAt, clock } from '../model/calls.js';
+import { callAt, clock, formText } from '../model/calls.js';
 import { Body } from './Body.jsx';
-import { Button } from './parts.jsx';
+import { Button, Tags } from './parts.jsx';
 import { Words } from './Words.jsx';
 
 export function Film({ round, frames, clip, onCall }) {
@@ -20,8 +20,8 @@ export function Film({ round, frames, clip, onCall }) {
   useEffect(() => { if (live && onCall) onCall(live.n); }, [live?.n]);
   if (bad) return <div className="replay" style={{ aspectRatio: `${W} / ${H}` }}><p>The video for this round is not in the videos folder any more.</p></div>;
   return <div className="film">
-    <div className="replay" style={{ aspectRatio: `${W} / ${H}` }}><video ref={v} src={`/api/rounds/${round.id}/video`} playsInline preload="auto" onError={() => setBad(true)} onEnded={() => !clip && setOn(false)} /><div className="flip"><Body p={body} W={W} H={H} lead={round.lead} /></div>
-      {live && <div className={`over ${told ? (live.ok ? 'yes' : 'no') : ''}`}><Words call={live.call} hits={live.hits} done={told} /></div>}</div>
+    <div className="replay" style={{ aspectRatio: `${W} / ${H}` }}><video ref={v} src={`/api/rounds/${round.id}/video`} playsInline preload="auto" onError={() => setBad(true)} onEnded={() => !clip && setOn(false)} /><div className="flip"><Body p={body} W={W} H={H} lead={round.lead} chin={round.chin} /></div>
+      {live && <div className={`over ${told ? (live.ok ? 'yes' : 'no') : ''}`}><Words call={live.call} hits={live.hits} done={told} /><Tags of={formText(live.form)} /></div>}</div>
     {!clip && <div className="row"><Button look="line" className="tight" icon={on ? 'stop' : 'play'} onClick={() => { const el = v.current; if (el.paused) { el.play(); setOn(true); } else { el.pause(); setOn(false); } }}>{on ? 'Pause' : 'Play'}</Button><input className="grow" type="range" aria-label="Where in the round" min="0" max={end} step="0.1" value={Math.min(end, Math.max(0, t))} onChange={(e) => jump(Number(e.target.value))} /><b className="clockText">{clock(Math.max(0, t))}</b></div>}
   </div>;
 }

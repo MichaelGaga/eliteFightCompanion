@@ -13,12 +13,15 @@ export const whyText = (c) => {
   if (c.why === 'none') return 'Did not see it';
   const lost = split(c.call).filter((_, i) => !(c.hits || [])[i]).map((k) => PUNCH[k].name.toLowerCase()); return lost.length > 2 ? `Saw ${split(c.call).length - lost.length} of ${split(c.call).length}` : `No ${lost.join(' or ')} seen`;
 };
+// His chin and his guard over one combo, as [right, words]. What could not be seen is left out.
+export const formText = (f) => (!f ? [] : [f.chin === null ? null : [f.chin, f.chin ? 'Chin down' : 'Chin up'], f.guard === null ? null : [f.guard, f.guard ? 'Guard up' : `${f.hand === 'L' ? 'Left' : 'Right'} hand low`]].filter(Boolean));
+export const formScore = (calls) => { const of = (k) => { const l = calls.filter((c) => c.form && c.form[k] !== null); return { right: l.filter((c) => c.form[k]).length, all: l.length }; }; return { chin: of('chin'), guard: of('guard') }; };
 // In a recording: the call at that moment, t seconds from the bell, with only the punches that have landed by then lit.
 export function callAt(calls, t) {
   const c = calls.findLast((x) => x.at <= t + 0.02); if (!c || t - c.at >= (c.told ?? 3) + 2.2) return null;
   const done = t - c.at >= (c.told ?? 9); let hits = c.hits || split(c.call).map(() => c.ok);
   if (!done) { let n = (c.seen || []).filter((x) => x.t + 0.2 <= t - c.at).length; hits = hits.map((h) => h && n-- > 0); }
-  return { ...c, hits, done };
+  return { ...c, hits, done, form: done && t - c.at >= (c.told ?? 9) + 0.4 ? c.form : null };
 }
 export const stanceName = (lead) => (lead === 'L' ? 'Orthodox, left hand leads' : 'Southpaw, right hand leads');
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

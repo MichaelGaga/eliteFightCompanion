@@ -1,6 +1,6 @@
-import { clock, split, stanceName, whyText } from '../model/calls.js';
+import { clock, formText, split, stanceName, whyText } from '../model/calls.js';
 import { Body } from '../ui/Body.jsx';
-import { Button, Icon, Mark } from '../ui/parts.jsx';
+import { Button, Icon, Mark, Tags } from '../ui/parts.jsx';
 import { Words } from '../ui/Words.jsx';
 
 const TIPS = { back: ['Step back', 'I need to see you from head to feet.'], closer: ['Come closer', 'You are too small in the picture.'], side: ['Turn side on', 'Face the bag, with the camera to your side.'], hold: ['Hold it there', 'I can see you.'] };
@@ -17,7 +17,7 @@ function Big({ v }) {
   if (v.at === 'loading') return say('Getting ready', 'Starting the body tracker.');
   if (v.step === 'find') return say(...(TIPS[v.tip] || TIPS.hold));
   if (v.step === 'stretch') return say('Arms out straight', 'Both of them, in front of you. Hold it for a second.');
-  if (v.step === 'bend') return say('Now bend them', 'Gloves up by your chin. Hold it for a second.');
+  if (v.step === 'bend') return say('Guard up, chin\u00a0down', 'Gloves by your chin. Hold it for a second.');
   if (v.step === 'jabs') return say('Throw 3 jabs', 'One at a time, at the bag.');
   if (v.step === 'crosses') return say('Now 3 crosses', 'One at a time, at the bag.');
   if (v.step === 'gloves') return say('Both gloves up', 'Lift them above your head to start.');
@@ -25,26 +25,26 @@ function Big({ v }) {
   if (v.step === 'done') return say('Time', 'Packing up your round.');
   if (v.lost) return say('I can’t see you', 'The clock is stopped. Step back into the picture.');
   const c = v.call; if (!c) return say('Here we go', 'Listen for the first call.');
-  return <><h1 className={`callName n${split(c.call).length}`}><Words call={c.call} hits={c.hits} done={c.done} /></h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p></>;
+  return <><h1 className={`callName n${split(c.call).length}`}><Words call={c.call} hits={c.hits} done={c.done} /></h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div></>;
 }
 
 export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
-  const rows = v.checks && [['In view', v.checks.seen], ['Side on', v.checks.side], ['Arms out', v.checks.stretch], ['Arms bent', v.checks.bend], [`Jab ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Cross ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['Sees your bag', true]] : []), ...(v.hears ? [['Hears you hit', true]] : [])];
+  const rows = v.checks && [['In view', v.checks.seen], ['Side on', v.checks.side], ['Arms out', v.checks.stretch], ['Guard up', v.checks.bend], [`Jab ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Cross ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['Sees your bag', true]] : []), ...(v.hears ? [['Hears you hit', true]] : [])];
   return <div className={`train ${tint}`}>
     <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
       {v.filming && <p className="filming"><i />Recording</p>}
       <Button look="ondark" icon="stop" onClick={onStop}>Stop</Button></header>
     <div className={`stage ${v.at === 'trouble' ? 'alone' : ''}`}>
-      <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} bag={v.bag} />}</section>
+      <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} bag={v.bag} chin={v.chin} />}</section>
       <section className="says" aria-live="polite">
         {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={onRetry}>Try again</Button></> : <Big v={v} />}
       </section>
     </div>
     <footer>
-      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}{v.hears && <><Icon name="sound" />Hearing your punches</>}</p></>
+      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div>{[['chin', 'chin down'], ['guard', 'guard up']].map(([k, name]) => <div className="fig" key={k}><b>{v.form[k].right}<i> of {v.form[k].all}</i></b><span>{name}</span></div>)}<p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}{v.hears && <><Icon name="sound" />Hearing your punches</>}</p></>
         : rows ? rows.map(([name, ok]) => <p key={name} className={`checkRow ${ok ? 'ok' : ''}`}><Icon name={ok ? 'check' : 'next'} />{name}</p>) : <p className="note">The video stays on this PC.</p>}
       {v.perSecond > 0 && <p className={`speed ${v.perSecond < 14 ? 'slow' : ''}`}>{v.perSecond} pictures a second{v.perSecond < 14 ? '. That is slow: close other apps or add light' : ''}</p>}
     </footer>

@@ -1,7 +1,7 @@
 // The voice is recorded when the app is built, so it is instant and works with no internet. Bell, beeps and ticks are made here.
 import { SETS, combosIn } from '../model/calls.js';
 
-export const LINES = [...new Set(Object.keys(SETS).flatMap(combosIn)), 'back', 'closer', 'side', 'stretch', 'bend', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time'];
+export const LINES = [...new Set(Object.keys(SETS).flatMap(combosIn)), 'back', 'closer', 'side', 'stretch', 'bend', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time', 'chin', 'hands', 'both'];
 const file = (line) => `/say/${line.replaceAll(' ', '-')}.wav`;
 export class Sound {
   constructor() { this.ctx = new AudioContext(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); this.voice = {}; this.playing = null; }

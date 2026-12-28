@@ -20,6 +20,8 @@ export const Mark = () => <span className="mark">Elite<span>FIGHT</span></span>;
 export const Button = ({ icon, look = 'main', children, className = '', ...rest }) => (
   <button type="button" className={`btn ${look} ${className}`} {...rest}>{icon && <Icon name={icon} size={18} />}<span>{children}</span></button>
 );
+// Chin and guard after a combo, each right or wrong.
+export const Tags = ({ of }) => (of.length ? <span className="tags">{of.map(([right, text]) => <span key={text} className={right ? 'yes' : 'no'}><Icon name={right ? 'check' : 'cross'} size={16} />{text}</span>)}</span> : null);
 export const Dot = ({ color, size = 12 }) => <span className="dot" style={{ width: size, height: size, background: color }} />;
 export const Card = ({ children, className = '', ...rest }) => <section className={`card ${className}`} {...rest}>{children}</section>;
 export const Bar = ({ value, color, height = 12 }) => <div className="bar" style={{ height }}><div style={{ width: `${Math.max(1, Math.min(100, value))}%`, height, background: color }} /></div>;

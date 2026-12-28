@@ -5,6 +5,7 @@ import { Order, handsOf } from './calls.js';
 import { Bag, SMALL } from './bag.js';
 import { Arms, HOLD } from './arms.js';
 import { Reach } from './reach.js';
+import { FORM, Form } from './form.js';
 
 export const ROUND = 120;
 export const TIME = { hear: 0.4, first: 3, each: 1.3, breath: 1.1 }; // seconds: to hear the call, to start, between punches, and to stand still before the next call
@@ -20,7 +21,7 @@ export function stand(p, W, H) {
 export class Coach {
   constructor({ taught, say, sound, set = 'mix', seconds = ROUND, random = Math.random }) {
     Object.assign(this, { taught, say, sound, set, seconds, random });
-    this.step = 'find'; this.tip = 'back'; this.checks = { seen: false, side: false, stretch: false, bend: false, jab: 0, cross: 0 }; this.limbs = new Arms();
+    this.step = 'find'; this.tip = 'back'; this.checks = { seen: false, side: false, stretch: false, bend: false, jab: 0, cross: 0 }; this.limbs = new Arms(); this.form = new Form();
     this.calls = []; this.now = null; this.left = seconds; this.lost = false; this.lead = null; this.bag = 0; this.sure = { L: 0.2, R: 0.2 };
     this.facing = []; this.good = null; this.spoke = -99; this.quiet = 0; this.t = null; this.seenAt = null; this.upAt = null; this.next = null; this.warned = false;
   }
@@ -32,14 +33,14 @@ export class Coach {
   get onBag() { return !!this.watcher?.found && this.watcher.quick && this.reach.agree(this.t, this.watcher.hits.map((e) => e.t), this.watcher.since); }
 
   // Learned already in this sitting: go straight to "gloves up".
-  again() { this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
+  again() { this.cued = null; this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
 
-  // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, width, height }.
-  picture(t, body, W, H, grey) {
+  // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, width, height }. gloves: his points with each hand where its glove is.
+  picture(t, body, W, H, grey, gloves) {
     const gap = this.t === null ? 0 : Math.min(0.5, t - this.t); this.t = t; let hits = [];
     if (body) {
       if (this.seenAt === null || t - this.seenAt > 0.5) this.backAt = t;
-      this.seenAt = t;
+      this.seenAt = t; this.form.see(t, body.p, gloves);
       if (this.judge) { const now = this.judge.add(t, body.p, body.w); this.judged = [...(this.judged || []), ...now].slice(-40); this.reach.see(t, body.p); this.reach.add(now.flatMap((m) => this.punches.add(m))); }
     }
     const was = this.onBag, small = { data: grey?.data, width: SMALL, height: (SMALL * H) / W, ...grey }, felt = this.watcher ? this.watcher.add(t, small.data, small.width, small.height, body && body.p.map((q) => [(q[0] * small.width) / W, (q[1] * small.height) / H]), this.judged, this.thud) : [];
@@ -79,11 +80,11 @@ export class Coach {
     if (t - this.good < 1.2 || this.facing.length < 12 || t < this.quiet) return;
     this.bag = f > 0 ? 1 : -1; this.watch();
     if (this.again_ && this.lead) { this.go('gloves', t); this.speak('gloves', t); return; }
-    this.limbs = new Arms(); this.checks.stretch = this.checks.bend = false; this.go('stretch', t); this.speak('stretch', t);
+    this.limbs = new Arms(); this.form = new Form(); this.checks.stretch = this.checks.bend = false; this.go('stretch', t); this.speak('stretch', t);
   }
   // Arms out, then arms bent: that is how long they are. If the camera cannot make it out, it carries on without.
   stretch(t, s, hits, gap, body) { this.pose('stretch', t, body, () => { this.go('bend', t); this.speak('bend', t); }); }
-  bend(t, s, hits, gap, body) { this.pose('bend', t, body, () => { if (this.gloveFinder) this.gloveFinder.arm = this.limbs.size; this.learn(t, 'jabs'); }); }
+  bend(t, s, hits, gap, body) { this.pose('bend', t, body, () => { this.form.learn(t, HOLD.bend); if (this.gloveFinder) this.gloveFinder.arm = this.limbs.size; this.learn(t, 'jabs'); }); }
   pose(name, t, body, next) {
     if (t < this.quiet - 0.3) return this.limbs.start();
     if (this.limbs.hold(name, t, body?.p)) { this.checks[name] = true; this.sound('tick'); return next(); }
@@ -130,6 +131,7 @@ export class Coach {
       if (!c.done && this.armsSay(c, t)) this.settle(c, t);
       if (!c.done && t > c.until + 0.3) { c.verdict.over(); this.settle(c, t); }
     }
+    if (c?.done && c.formAt && t >= c.formAt) this.shape(c, t);
     if (this.now && !this.now.done || t < this.next) return;
     if (this.left <= 0) { this.now = null; this.go('done', t); this.sound('bell'); this.speak('time', t); return; }
     const call = this.line.next(1 - this.left / this.seconds), hands = handsOf(call, this.lead), long = this.speak(call, t);
@@ -145,7 +147,13 @@ export class Coach {
   }
   settle(c, t) {
     const v = c.verdict.done; c.done = true; c.ok = v.ok; c.why = v.why; c.hit = v.at === null ? null : +(v.at - c.at).toFixed(2); c.told = +(t - c.at).toFixed(2);
-    this.calls.push({ n: c.n, call: c.call, at: c.at, ok: c.ok, why: c.why, hits: c.hits, hit: c.hit, told: c.told, by: this.onBag ? 'bag' : 'arms', seen: c.seen });
-    this.settled = t; this.sound(c.ok ? 'tick' : 'cross'); this.next = t + (c.ok ? 1 : 1.4) + this.random() * 0.6 + (c.hands.length > 3 ? 0.5 : 0);
+    c.saved = { n: c.n, call: c.call, at: c.at, ok: c.ok, why: c.why, hits: c.hits, hit: c.hit, told: c.told, by: this.onBag ? 'bag' : 'arms', seen: c.seen }; this.calls.push(c.saved);
+    const punches = c.seen.length ? c.seen.map((e) => ({ hand: e.hand, t: c.at + e.t })) : c.arms.filter((e) => e.p >= 0.5); if (punches.length) { c.punches = punches; c.formAt = Math.max(t, punches.at(-1).t + FORM.after + 0.12); }
+    this.settled = t; this.sound(c.ok ? 'tick' : 'cross'); this.next = t + (c.ok ? 1 : 1.4) + this.random() * 0.6 + (c.hands.length > 3 ? 0.5 : 0); if (c.formAt) this.next = Math.max(this.next, c.formAt + 0.3);
+  }
+  // The punches are in and his hands have had time to come home: was his chin down and his guard up? Said out loud only when it was not, and never twice running.
+  shape(c, t) {
+    const f = this.form.judge(c.punches); c.formAt = null; c.form = c.saved.form = f; const line = f.chin === false ? (f.guard === false ? 'both' : 'chin') : f.guard === false ? 'hands' : null;
+    if (!line || this.cued === c.n - 1) return; this.cued = c.n; this.next = Math.max(this.next, t + this.speak(line, t) + 0.4);
   }
 }
