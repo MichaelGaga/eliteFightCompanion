@@ -1,6 +1,6 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
-New in 0.9.0:
+New in 0.9.1:
 
 - **It tracks your head.** A ring round your head, and a line that shows which way it tips. When your chin comes up, the ring turns red.
 - **Chin check on every combo.** After your punches you see **Chin down** or **Chin up**.

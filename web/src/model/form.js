@@ -4,7 +4,7 @@ import { median, torso } from './judge.js';
 
 // chin, hand: how far the nose sits above the shoulders and a glove below the mouth when it is right, until he has shown his own. up, low: how much more than that is wrong.
 // after: seconds after a punch by which that hand must be home. fresh: seconds kept.
-export const FORM = { chin: 0.27, hand: 0.28, up: 0.055, low: 0.2, sure: 0.7, chinFrom: 0.2, chinTo: 0.3, handFrom: 0.26, handTo: 0.32, after: 0.6, fresh: 9 };
+export const FORM = { chin: 0.27, hand: 0.28, up: 0.055, low: 0.2, sure: 0.7, chinFrom: 0.265, chinTo: 0.28, handFrom: 0.26, handTo: 0.32, after: 0.6, fresh: 9 };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), mid = (p, a, b, k) => (p[a][k] + p[b][k]) / 2, other = (h) => (h === 'L' ? 'R' : 'L');
 // The nose above the shoulders. Lifting the chin, or standing up tall, makes it longer.
 export const neck = (p, T = torso(p)) => (mid(p, 11, 12, 1) - p[0][1]) / (T || 1);
