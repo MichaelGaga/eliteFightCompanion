@@ -72,7 +72,7 @@ jobs:
           $env:TESTS = "$PWD/tests"; $env:LEAST = "0.75"; cd web; $code = 0
           foreach ($side in "", "mirror") {
             $data = Join-Path $env:RUNNER_TEMP "rounds$side"
-            $p = Start-Process "../build/EliteFight.exe" -ArgumentList "-no-window", "-data", $data, "-port", "5700" -PassThru
+            $p = Start-Process "../build/EliteFight.exe" -ArgumentList "-no-window", "-data", $data, "-videos", "$data/videos", "-port", "5700" -PassThru
             Start-Sleep 3; node full-run.mjs http://127.0.0.1:5700/ $data ../pictures 60 $side; if ($LASTEXITCODE) { $code = 1 }
             Stop-Process $p.Id; Start-Sleep 1
           }

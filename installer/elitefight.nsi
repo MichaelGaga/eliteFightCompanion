@@ -32,7 +32,7 @@ VIAddVersionKey LegalCopyright "Mike's Modding Workshop"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes Elite Fight from your PC. Your rounds are kept, so they are there if you install it again."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes Elite Fight from your PC. Your rounds and videos are kept, so they are there if you install it again."
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE English

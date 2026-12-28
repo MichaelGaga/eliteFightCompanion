@@ -1,5 +1,5 @@
 // Elite Fight Companion: one program that shows the app in its own window and keeps your rounds on this PC.
-// It answers this PC only. The webcam picture is used inside the window and is never sent or saved.
+// It answers this PC only. Recordings are kept in this PC's own Videos folder and are never sent anywhere.
 package main
 
 import (
@@ -68,8 +68,18 @@ func dataFolder() string {
 	return filepath.Join(base, "EliteFight")
 }
 
+// Where a person would look for videos.
+func videosFolder() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return filepath.Join(dataFolder(), "videos")
+	}
+	return filepath.Join(home, "Videos", "Elite Fight")
+}
+
 func main() {
 	folder := flag.String("data", dataFolder(), "folder that holds the rounds")
+	videos := flag.String("videos", videosFolder(), "folder for the recordings")
 	port := flag.Int("port", firstPort, "first port to try")
 	noWindow := flag.Bool("no-window", false, "serve only, without the window")
 	flag.Parse()
@@ -90,7 +100,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer lock.Close()
-	store, err := openStore(*folder)
+	store, err := openStore(*folder, *videos)
 	if err != nil {
 		tellUser("Elite Fight could not open its data folder:\n" + err.Error())
 		os.Exit(1)

@@ -65,16 +65,28 @@ export class Punches {
   }
 }
 
-// One call: did the hands do what was asked, in order? hands: like ['L', 'R']. Give it every punch from the call onwards.
-export const RULES = { sure: 0.25, wrong: 0.5 };
+// One call: did the hands do what was asked, in order? hands: like ['L', 'R', 'L']. Give it every punch from the call onwards.
+// The camera loses about one punch in ten in a fast combo, so from three punches up one may go unseen. It still ticks, and says which.
+export const RULES = { sure: 0.2, next: 0.15, wrong: 0.6, skip: 0.3 };
 export class Verdict {
-  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, rules = RULES) { this.hands = hands; this.sure = sure; this.rules = rules; this.got = []; this.done = null; }
+  constructor(hands, sure = { L: RULES.sure, R: RULES.sure }, rules = RULES) { Object.assign(this, { hands, sure, rules }); this.hits = hands.map(() => false); this.n = 0; this.last = -9; this.done = null; }
+  get missed() { return this.hits.slice(0, this.n).filter((x) => !x).length; }
+  land(i, punch) {
+    this.hits[i] = true; this.n = i + 1; this.last = punch.t;
+    if (this.n === this.hands.length) this.done = this.missed ? { ok: true, why: 'near', at: punch.t } : { ok: true, why: 'clean', at: punch.t };
+  }
   add(punch) {
     if (this.done) return this.done;
-    const want = this.hands[this.got.length];
-    if (punch.hand === want && punch.p >= this.sure[want] && (!this.got.length || punch.t - this.got.at(-1).t > 0.08)) { this.got.push(punch); if (this.got.length === this.hands.length) this.done = { ok: true, why: 'clean', at: punch.t }; }
-    else if (punch.hand !== want && punch.p >= this.rules.wrong && !this.got.length) this.done = { ok: false, why: 'hand', at: punch.t };
+    const { hands, n, rules } = this, need = (i) => (i ? Math.min(this.sure[hands[i]], rules.next) : this.sure[hands[i]]); // mid combo, a fainter one will do
+    if (punch.t - this.last <= 0.08) return null;
+    if (punch.hand === hands[n]) { if (punch.p >= need(n)) this.land(n, punch); }
+    else if (hands.length > 2 && !this.missed && punch.hand === hands[n + 1] && punch.p >= rules.skip) this.land(n + 1, punch);
+    else if (!n && hands.length < 3 && punch.p >= rules.wrong) this.done = { ok: false, why: 'hand', at: punch.t };
     return this.done;
   }
-  over() { return this.done || (this.done = { ok: false, why: this.got.length ? 'half' : 'none', at: null }); }
+  over() {
+    if (this.done) return this.done;
+    const lost = this.hits.filter((x) => !x).length;
+    return (this.done = lost === 1 && this.hands.length > 2 ? { ok: true, why: 'near', at: this.last } : { ok: false, why: lost < this.hands.length ? 'half' : 'none', at: null });
+  }
 }

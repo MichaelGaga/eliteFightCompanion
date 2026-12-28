@@ -1,25 +1,28 @@
 import { useState } from 'react';
-import { dateText, score } from '../model/calls.js';
+import { SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
 import { Button, Card, Icon } from '../ui/parts.jsx';
 
-const STEPS = [['camera', 'Put the camera to your side', 'About 3 metres away, with you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'It checks it can see you, then asks for three jabs and three crosses.'], ['check', 'Lift both gloves to start', 'It calls jab, cross, or jab cross for two minutes, and shows a tick or a cross each time.']];
+const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'It asks for three jabs and three crosses, so it knows your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes and ticks what you throw.']];
 
-export function Home({ rounds, onStart, onFolder, onDelete }) {
-  const [sure, setSure] = useState('');
+export function Home({ rounds, set, onSet, record, onRecord, space, onStart, onWatch, onFolder, onDelete }) {
+  const [sure, setSure] = useState(''), list = combosIn(set), few = [...list].sort((a, b) => a.length - b.length), show = [0, 0.3, 0.55, 0.8, 1].map((x) => few[Math.round(x * (few.length - 1))]);
   return <main className="home">
     <section className="hero">
-      <div className="grow"><h1>One round. Jab and cross.</h1><p>It calls, you throw, the camera checks. Once it starts you never touch the PC.</p></div>
-      <Button icon="play" className="huge" onClick={onStart}>Start the round</Button>
+      <div className="row"><h1 className="grow">What should I call?</h1><Button icon="play" className="huge" onClick={onStart}>Start the round</Button></div>
+      <div className="sets" role="radiogroup" aria-label="Combos">{Object.entries(SETS).map(([id, s]) => <button type="button" role="radio" aria-checked={id === set} key={id} className={id === set ? 'on' : ''} onClick={() => onSet(id)}>{s.name}</button>)}</div>
+      <p>{SETS[set].note} It checks which hand and the order. It can’t tell a hook from an uppercut yet.</p>
+      <ul className="examples">{[...new Set(show)].map((c) => <li key={c}>{nameOf(c)}</li>)}</ul>
+      <div className="row rec"><button type="button" role="switch" aria-checked={record} className={`switch ${record ? 'on' : ''}`} onClick={() => onRecord(!record)}><i /><span>Record a video of every round</span></button><p className="grow">{record ? 'On. Videos stay on this PC.' : 'Off. Only your score and the tracked dots are kept.'}</p></div>
     </section>
-    <div className="three">{STEPS.map(([icon, title, text], i) => <Card key={title}><div className="row"><b className="step">{i + 1}</b><Icon name={icon} size={24} /></div><h2>{title}</h2><p className="note">{text}</p></Card>)}</div>
+    {!rounds.length && <div className="three">{STEPS.map(([icon, title, text], i) => <Card key={title}><div className="row"><b className="step">{i + 1}</b><Icon name={icon} size={24} /><h2>{title}</h2></div><p className="note">{text}</p></Card>)}</div>}
     <Card>
-      <div className="row"><h2 className="grow">Your rounds</h2>{rounds.length > 0 && <Button look="line" icon="folder" className="tight" onClick={onFolder}>Open the folder</Button>}</div>
-      {!rounds.length && <p className="note">None yet. Each round lands here, with how often you agreed with the camera.</p>}
-      {rounds.map((r) => { const s = score(r); return <div className="item" key={r.id}>
-        {sure === r.id ? <><p className="grow">Delete this round for good?</p><Button look="line" className="tight" onClick={() => setSure('')}>Keep</Button><Button look="dark" className="tight" onClick={() => { setSure(''); onDelete(r.id); }}>Delete</Button></>
-          : <><p className="grow"><b>{dateText(r.at)}</b></p><p><b>{s.ticks}</b> of {s.all} ticks</p><p className={s.checked && s.agreed / s.checked >= 0.9 ? 'leaf' : 'note'}>{s.checked ? `You agreed with ${s.agreed} of ${s.checked}` : 'Not checked by you'}</p><Button look="line" icon="trash" className="tight" aria-label={`Delete the round from ${dateText(r.at)}`} onClick={() => setSure(r.id)}>Delete</Button></>}
+      <div className="row"><h2 className="grow">Your rounds</h2>{space > 0 && <p className="note">Videos take up {sizeText(space)}</p>}<Button look="line" icon="folder" className="tight" onClick={onFolder}>Open videos folder</Button></div>
+      {!rounds.length && <p className="note">None yet. Each round lands here, ready to watch back.</p>}
+      {rounds.map((r) => { const s = score(r), when = dateText(r.at); return <div className="item" key={r.id}>
+        {sure === r.id ? <><p className="grow">Delete this round{r.video ? ' and its video' : ''} for good?</p><Button look="line" className="tight" onClick={() => setSure('')}>Keep</Button><Button look="dark" className="tight" onClick={() => { setSure(''); onDelete(r.id); }}>Delete</Button></>
+          : <><p className="grow"><b>{when}</b><br /><span className="small">{SETS[r.set || 'straights'].name}</span></p><p><b>{s.ticks}</b> of {s.all} ticks</p><p className={s.checked && s.agreed / s.checked >= 0.9 ? 'leaf' : 'note'}>{s.checked ? `You agreed with ${s.agreed} of ${s.checked}` : 'Not checked by you'}</p>
+            {r.video ? <Button icon="play" className="tight" aria-label={`Watch the round from ${when}`} onClick={() => onWatch(r)}>Watch</Button> : <span className="small">No video</span>}<Button look="line" icon="trash" className="tight" aria-label={`Delete the round from ${when}`} onClick={() => setSure(r.id)}>Delete</Button></>}
       </div>; })}
     </Card>
-    <p className="small center">The video stays inside this window. It is never saved and never leaves this PC.</p>
   </main>;
 }

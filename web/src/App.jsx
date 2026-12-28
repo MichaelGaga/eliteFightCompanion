@@ -1,5 +1,6 @@
 // The window: home, the round, and the replay after it. Keeps in touch with the program behind it.
 import { useCallback, useEffect, useState } from 'react';
+import { SETS } from './model/calls.js';
 import { call } from './model/store.js';
 import { useSession } from './hooks/useSession.js';
 import { Home } from './screens/Home.jsx';
@@ -26,8 +27,14 @@ function UpdateBar({ u, version, act }) {
   </div>;
 }
 
+// A choice that is still there next time.
+function useKept(name, first) {
+  const [v, set] = useState(() => { try { return JSON.parse(localStorage.getItem(name)) ?? first; } catch { return first; } });
+  return [v, (x) => { set(x); try { localStorage.setItem(name, JSON.stringify(x)); } catch { /* it just asks again next time */ } }];
+}
+
 export function App() {
-  const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
+  const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [set, setSet] = useKept('set', 'mix'), [record, setRecord] = useKept('record', true), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
   const state = info?.update?.state;
   const load = useCallback(() => call('/api/host/info').then((i) => { setInfo(i); setLost(false); }, () => setLost(true)), []);
   const loadRounds = useCallback(() => call('/api/rounds').then(setRounds, () => {}), []);
@@ -42,7 +49,8 @@ export function App() {
   }, [state, load]);
   const full = (on) => { const d = document; if (on && !d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); if (!on && d.fullscreenElement) d.exitFullscreen?.().catch(() => {}); };
   const session = useSession({ version: info?.version, onDone: (x) => { full(false); setLast(x); setScreen('review'); loadRounds(); } });
-  const begin = (keep) => { full(true); setScreen('train'); session.start(null, keep); };
+  const begin = (keep) => { full(true); setScreen('train'); session.start({ set, record, keep }); };
+  const watch = (round) => call(`/api/rounds/${round.id}/points`).catch(() => null).then((points) => { setLast({ round, points, whole: true }); setScreen('review'); });
   const home = () => { session.stop(); full(false); setScreen('home'); loadRounds(); };
   const act = (body) => call('/api/host/update', body).then((i) => { setInfo(i); setOops(''); }, (e) => setOops(e.message));
   const quit = () => { session.stop(); call('/api/host/quit', {}).finally(() => { setEnded(true); window.close(); }); };
@@ -51,15 +59,15 @@ export function App() {
   if (ended || lost && screen === 'home') return <div className="off"><Mark /><h1>{ended ? 'Elite Fight is closed' : 'Elite Fight has stopped'}</h1><p>Open it again from the icon on your desktop.</p></div>;
   if (!info) return <div className="off"><Mark /><p>Starting…</p></div>;
   return <>
-    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start(id)} /></div>
+    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ set, record, camera: id })} onRetry={() => session.start({ set, record })} /></div>
     {screen !== 'train' && <div className="shell">
       <header className="top"><Mark /><p className="grow">Companion {info.version}</p>
         {screen === 'review' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
         <Button look="ondark" icon="update" onClick={() => act({ do: 'check' })}>Check for updates</Button><Button look="ondark" onClick={quit}>Close</Button></header>
       <UpdateBar u={info.update} version={info.version} act={act} />
       {oops && <p className="strip" role="alert">{oops}</p>}
-      {screen === 'home' && <Home rounds={rounds} onStart={() => begin()} onFolder={() => call('/api/folder', {}).catch((e) => setOops(e.message))} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
-      {screen === 'review' && last && <Review key={last.round.id} {...last} onAgain={() => begin(last.coach)} onHome={home} />}
+      {screen === 'home' && <Home rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} space={info.videoSize} onStart={() => begin()} onWatch={watch} onFolder={() => call('/api/folder', {}).catch((e) => setOops(e.message))} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      {screen === 'review' && last && <Review key={last.round.id} {...last} onAgain={last.coach && (() => begin(last.coach))} onHome={home} />}
     </div>}
   </>;
 }

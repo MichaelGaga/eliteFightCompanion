@@ -11,7 +11,7 @@ import (
 
 func TestRounds(t *testing.T) {
 	dir := t.TempDir()
-	s, err := openStore(dir)
+	s, err := openStore(dir, filepath.Join(dir, "videos"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +58,37 @@ func TestRounds(t *testing.T) {
 			t.Errorf("%s %s: %d %q", c.method, c.path, code, got)
 		}
 	}
+	// a recording: saved under a readable name, played in parts, and deleted with its round
+	id := "1799000000000"
+	if code, got := ask("GET", "/api/rounds/"+id+"/video", "", false, ""); code != 404 {
+		t.Errorf("no video yet: %d %s", code, got)
+	}
+	code, got := ask("POST", "/api/rounds/"+id+"/video/mp4", "moving pictures", true, "")
+	name := strings.TrimSuffix(strings.TrimPrefix(got, `{"video":"`), `"}`)
+	if code != 200 || !goodVideo.MatchString(name) {
+		t.Fatalf("video: %d %s", code, got)
+	}
+	if code, _ := ask("POST", "/api/rounds/"+id+"/video/exe", "x", true, ""); code != 400 {
+		t.Errorf("a program was taken for a video: %d", code)
+	}
+	ask("POST", "/api/rounds/"+id, `{"id":2,"video":"`+name+`"}`, true, "")
+	if code, got := ask("GET", "/api/rounds/"+id+"/video", "", false, ""); code != 200 || got != "moving pictures" {
+		t.Errorf("playing it: %d %q", code, got)
+	}
+	if s.VideoSize() != 15 {
+		t.Errorf("size: %d", s.VideoSize())
+	}
+	ask("POST", "/api/rounds/1799000000001", `{"video":"../rounds/round-1799000000000.json"}`, true, "")
+	if code, _ := ask("GET", "/api/rounds/1799000000001/video", "", false, ""); code != 404 {
+		t.Errorf("another file was served as a video: %d", code)
+	}
+	ask("DELETE", "/api/rounds/1799000000001", "", true, "")
+	ask("DELETE", "/api/rounds/"+id, "", true, "")
+	if list, _ := os.ReadDir(filepath.Join(dir, "videos")); len(list) != 0 {
+		t.Errorf("videos left: %v", list)
+	}
 	left, _ := os.ReadDir(filepath.Join(dir, "rounds"))
-	if len(left) != 1 {
+	if len(left) != 0 {
 		t.Errorf("files left: %v", left)
 	}
 }

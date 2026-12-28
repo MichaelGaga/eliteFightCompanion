@@ -1,21 +1,30 @@
-// What can be called, and the words that go with it. lead and rear become left and right once he has shown his stance.
-export const CALLS = { jab: { name: 'Jab', hands: ['lead'] }, cross: { name: 'Cross', hands: ['rear'] }, jabcross: { name: 'Jab, cross', hands: ['lead', 'rear'] } };
-export const handsOf = (call, lead) => CALLS[call].hands.map((h) => (h === 'lead' ? lead : lead === 'L' ? 'R' : 'L'));
-export const WHY = { clean: 'Clean', hand: 'Other hand', half: 'No cross after it', none: 'Did not see it' };
+// What can be called, and in which order. The words and combos themselves are in combos.json, which the voice is recorded from too.
+import words from './combos.json' with { type: 'json' };
+export const PUNCH = words.punches, SETS = words.sets;
+export const split = (combo) => combo.split(' ');
+export const combosIn = (set) => (SETS[set] || SETS.mix).from.flatMap((part) => words.combos[part]);
+export const nameOf = (combo) => split(combo).map((k, i) => (i ? PUNCH[k].name.toLowerCase() : PUNCH[k].name)).join(', ');
+// lead and rear become left and right once he has shown his stance
+export const handsOf = (combo, lead) => split(combo).map((k) => (PUNCH[k].hand === 'lead' ? lead : lead === 'L' ? 'R' : 'L'));
+export const whyText = (c) => {
+  if (c.why === 'clean') return 'Clean';
+  if (c.why === 'hand') return 'Other hand first';
+  if (c.why === 'none') return 'Did not see it';
+  const lost = split(c.call).filter((_, i) => !(c.hits || [])[i]).map((k) => PUNCH[k].name.toLowerCase()); return lost.length > 2 ? `Saw ${split(c.call).length - lost.length} of ${split(c.call).length}` : `No ${lost.join(' or ')} seen`;
+};
 export const stanceName = (lead) => (lead === 'L' ? 'Orthodox, left hand leads' : 'Southpaw, right hand leads');
 export const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export const dateText = (ms) => new Date(ms).toLocaleString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const sizeText = (bytes) => (bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
-// Two of each in every six, shuffled, and never the same call three times running.
-export function* order(random = Math.random) {
-  let past = [];
-  for (;;) {
-    const six = [...Object.keys(CALLS), ...Object.keys(CALLS)];
-    for (let i = 5; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [six[i], six[j]] = [six[j], six[i]]; }
-    for (let i = 0; i < 6; i++) {
-      if (past.length === 2 && past[0] === past[1] && six[i] === past[0]) { const j = six.findIndex((x, k) => k > i && x !== six[i]); if (j > 0) [six[i], six[j]] = [six[j], six[i]]; }
-      past = [...past, six[i]].slice(-2); yield six[i];
-    }
+// Picks the next combo. Short ones first, longer as the round goes on, every one gets a turn, and never the same twice running.
+export class Order {
+  constructor(set, random = Math.random) { this.all = combosIn(set); this.random = random; this.used = {}; this.last = null; this.short = Math.min(...this.all.map((c) => split(c).length)); }
+  next(done) { // done: how far through the round, 0 to 1
+    const most = Math.max(this.short, done < 0.25 ? 2 : done < 0.55 ? 3 : 5), least = done < 0.55 ? 1 : 2;
+    let from = this.all.filter((c) => split(c).length <= most && split(c).length >= least && c !== this.last); if (!from.length) from = this.all.filter((c) => c !== this.last);
+    const few = Math.min(...from.map((c) => this.used[c] || 0)); from = from.filter((c) => (this.used[c] || 0) === few);
+    this.last = from[Math.floor(this.random() * from.length)]; this.used[this.last] = few + 1; return this.last;
   }
 }
 

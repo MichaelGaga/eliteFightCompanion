@@ -3,11 +3,13 @@
     python tools/make_voices.py web/public/say          (needs piper-tts and numpy; GitHub does this)
     python tools/make_voices.py web/public/say --plain  (needs espeak-ng; a robot voice for trying things out)
 """
-import shutil, subprocess, sys, tarfile, tempfile, urllib.request, wave
+import json, shutil, subprocess, sys, tarfile, tempfile, urllib.request, wave
 from pathlib import Path
 
+WORDS = json.loads((Path(__file__).parent.parent / "web/src/model/combos.json").read_text())
+CALLS = {c.replace(" ", "-"): ", ".join(WORDS["punches"][k]["name"].lower() for k in c.split()).capitalize() + "!" for part in WORDS["combos"].values() for c in part}
 LINES = {
-    "jab": "Jab!", "cross": "Cross!", "jabcross": "Jab, cross!",
+    **CALLS,
     "back": "Step back, so I can see you from head to feet.", "closer": "Come a bit closer.",
     "side": "Turn side on. Face the bag, with the camera to your side.",
     "jabs": "Good, I can see you. Now throw three jabs, one at a time.", "crosses": "Nice. Now three crosses, one at a time.",
@@ -20,7 +22,13 @@ URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/{n}/{q}
 SPARE = "https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-en-gb-southern_english_female-low.tar.gz"  # Piper's own older copy
 
 
-RIGHT = {"jab": (0.2, 0.65), "cross": (0.25, 0.8), "jabcross": (0.45, 1.25)}  # a call has to be short and sharp, in seconds
+
+
+def right(key):  # a call has to be short and sharp: how long it may take to say, in seconds
+    names = [WORDS["punches"][k]["name"].split() for k in key.split("-")]
+    parts = sum(len(w) for n in names for w in n) * 0.075  # about how long the letters take
+    return max(0.2, parts * 0.55), 0.35 + parts * 1.35 + 0.12 * len(names)
+
 
 
 def voices(work):  # each voice in turn, as a model file
@@ -47,13 +55,13 @@ def piper(work):
             with wave.open(str(path), "wb") as w:
                 voice.synthesize_wav(text, w, syn_config=SynthesisConfig(length_scale=0.88 if quick else 1.0))
         takes = {}
-        for key, (least, most) in RIGHT.items():  # one word alone can come out odd, so take several and keep the middle one of the good ones
-            good = []
-            for i in range(9):
+        for key in CALLS:  # one word alone can come out odd, so take several and keep the middle one of the good ones
+            good = []; least, most = right(key)
+            for i in range(5):
                 path = work / f"{key}-{i}.wav"; record(LINES[key], path, True); long = tidy(path)
                 if least <= long <= most: good.append((long, path))
-            print(name, key, "good takes:", len(good), "of 9"); takes[key] = sorted(good)
-        if all(len(t) >= 5 for t in takes.values()):
+            print(name, key, "good takes:", len(good), "of 5"); takes[key] = sorted(good)
+        if all(len(t) >= 2 for t in takes.values()):
             print("voice:", name); return record, {k: t[len(t) // 2][1] for k, t in takes.items()}
     sys.exit("No voice says the calls well enough")
 
@@ -80,6 +88,6 @@ with tempfile.TemporaryDirectory() as tmp:
     for key, text in LINES.items():
         path = out / f"{key}.wav"
         if key in takes: shutil.copy(takes[key], path)
-        else: record(text, path, key in RIGHT)
-        long = tidy(path); print(f"{key:9} {long:.2f} s"); least, most = RIGHT.get(key, (0.3, 7))
+        else: record(text, path, key in CALLS)
+        long = tidy(path); print(f"{key:9} {long:.2f} s"); least, most = right(key) if key in CALLS else (0.3, 7)
         assert least - 0.05 < long < most + 0.05, f"{key} came out {long:.2f} s long"

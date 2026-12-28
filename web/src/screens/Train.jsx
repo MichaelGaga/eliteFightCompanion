@@ -1,6 +1,7 @@
-import { CALLS, WHY, clock, stanceName } from '../model/calls.js';
+import { clock, split, stanceName, whyText } from '../model/calls.js';
 import { Body } from '../ui/Body.jsx';
 import { Button, Icon, Mark } from '../ui/parts.jsx';
+import { Words } from '../ui/Words.jsx';
 
 const TIPS = { back: ['Step back', 'I need to see you from head to feet.'], closer: ['Come closer', 'You are too small in the picture.'], side: ['Turn side on', 'Face the bag, with the camera to your side.'], hold: ['Hold it there', 'I can see you.'] };
 const TROUBLE = {
@@ -21,21 +22,22 @@ function Big({ v }) {
   if (v.step === 'done') return say('Time', 'Packing up your round.');
   if (v.lost) return say('I can’t see you', 'The clock is stopped. Step back into the picture.');
   const c = v.call; if (!c) return say('Here we go', 'Listen for the first call.');
-  return <><h1 className="callName">{CALLS[c.call].name}</h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? WHY[c.why] : ' '}</p></>;
+  return <><h1 className={`callName n${split(c.call).length}`}><Words call={c.call} hits={c.hits} done={c.done} /></h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p></>;
 }
 
-export function Train({ session, onStop, onCamera }) {
+export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
   const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3]];
   return <div className={`train ${tint}`}>
-    <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : 'Jab and cross, 2 minutes'}</p>
+    <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      {v.filming && <p className="filming"><i />Recording</p>}
       <Button look="ondark" icon="stop" onClick={onStop}>Stop</Button></header>
     <div className={`stage ${v.at === 'trouble' ? 'alone' : ''}`}>
       <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} />}</section>
       <section className="says" aria-live="polite">
-        {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={() => session.start()}>Try again</Button></> : <Big v={v} />}
+        {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={onRetry}>Try again</Button></> : <Big v={v} />}
       </section>
     </div>
     <footer>

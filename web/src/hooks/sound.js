@@ -1,17 +1,20 @@
 // The voice is recorded when the app is built, so it is instant and works with no internet. Bell, beeps and ticks are made here.
-export const LINES = ['jab', 'cross', 'jabcross', 'back', 'closer', 'side', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time'];
+import { SETS, combosIn } from '../model/calls.js';
+
+export const LINES = [...new Set(Object.keys(SETS).flatMap(combosIn)), 'back', 'closer', 'side', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time'];
+const file = (line) => `/say/${line.replaceAll(' ', '-')}.wav`;
 export class Sound {
-  constructor() { this.ctx = new AudioContext(); this.voice = {}; this.playing = null; }
-  async load() { await Promise.all(LINES.map(async (k) => { const r = await fetch(`/say/${k}.wav`); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
+  constructor() { this.ctx = new AudioContext(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); this.voice = {}; this.playing = null; }
+  async load() { await Promise.all(LINES.map(async (k) => { const r = await fetch(file(k)); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
   wake() { return this.ctx.resume(); }
   say(line) { // answers how long it takes to say
     const b = this.voice[line]; if (!b) return 0;
     try { this.playing?.stop(); } catch { /* it had finished */ }
-    const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(); this.playing = s; window.dispatchEvent(new CustomEvent('said', { detail: line })); return b.duration;
+    const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.out); s.start(); this.playing = s; window.dispatchEvent(new CustomEvent('said', { detail: line })); return b.duration;
   }
   tone(from, to, at, long, loud = 0.35, type = 'sine') {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + long); o.connect(g).connect(c.destination); o.start(t); o.stop(t + long + 0.02);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + long); o.connect(g).connect(this.out); o.start(t); o.stop(t + long + 0.02);
   }
   play(what) {
     if (what === 'tick') { this.tone(880, 880, 0, 0.09); this.tone(1320, 1320, 0.08, 0.16); }
@@ -20,5 +23,6 @@ export class Sound {
     if (what === 'clap') [0, 0.16].forEach((at) => this.tone(1900, 900, at, 0.05, 0.5, 'triangle'));
     if (what === 'bell') [0, 0.32, 0.64].forEach((at) => [1, 2.76, 5.4].forEach((k, i) => this.tone(620 * k, 612 * k, at, 1.3 / (i + 1), 0.3 / (i + 1))));
   }
+  track() { const d = this.ctx.createMediaStreamDestination(); this.out.connect(d); return d.stream.getAudioTracks(); } // the same sound, for the recording. No microphone is used.
   close() { this.ctx.close().catch(() => {}); }
 }

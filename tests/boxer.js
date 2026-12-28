@@ -4,8 +4,8 @@ window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, lo
 (() => {
   const B = window.boxer, wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 640, H = 480; let I, blob, pen, busy = false, n = 0, armsUp = false;
   const load = async () => { I = await (await fetch('/test-boxer/boxer.json')).json(); blob = await (await fetch('/test-boxer/boxer.bin')).blob(); };
-  const clip = async (name) => { B.clip = name; B.from = performance.now(); await wait((I[name].length * 1000) / 30); if (B.clip === name && name !== 'up') { B.clip = 'idle'; B.from = performance.now(); } };
-  const pick = (list) => list[n++ % list.length], JAB = ['jab1', 'jab2', 'jab3'], CROSS = ['cross1', 'cross2', 'cross3', 'cross4'], BOTH = ['both1', 'both2', 'both3'];
+  const clip = async (name, more) => { B.clip = name; B.from = performance.now(); await wait((I[name].length * 1000) / 30); if (!more && B.clip === name && name !== 'up') { B.clip = 'idle'; B.from = performance.now(); } };
+  const pick = (list) => list[n++ % list.length], JAB = ['jab1', 'jab2', 'jab3'], CROSS = ['cross1', 'cross2', 'cross3', 'cross4'];
   async function draw() {
     if (busy) return; busy = true;
     const list = I[B.clip], k = Math.floor(((performance.now() - B.from) * 30) / 1000), at = list[B.clip === 'idle' ? k % list.length : Math.min(k, list.length - 1)];
@@ -17,9 +17,12 @@ window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, lo
     if (line === 'jabs' || line === 'crosses' || line === 'redo') { await wait(3900); for (let i = 0; i < 3; i++) { await clip(pick(line === 'crosses' ? CROSS : JAB)); await wait(500); } }
     if (line === 'gloves') { await wait(3200); armsUp = true; clip('up'); }
     if (line === 'ready') { await wait(500); armsUp = false; B.clip = 'idle'; B.from = performance.now(); }
-    if (line in { jab: 1, cross: 1, jabcross: 1 }) {
-      const turn = B.plan.length + 1, right = turn % 4 !== 0, nothing = turn % 8 === 0, will = right ? line : nothing ? 'nothing' : line === 'cross' ? 'jab' : 'cross';
-      B.plan.push({ call: line, threw: will, right }); if (nothing) return; await wait(line === 'jabcross' ? 750 : 520); await clip(pick(will === 'jab' ? JAB : will === 'cross' ? CROSS : BOTH));
+    const PUNCHES = ['jab', 'cross', 'lhook', 'rhook', 'lupper', 'rupper'], combo = line.split(' ');
+    if (PUNCHES.includes(combo[0])) {
+      const turn = B.plan.length + 1, swap = { jab: 'cross', cross: 'jab', lhook: 'rhook', rhook: 'lhook', lupper: 'rupper', rupper: 'lupper' }; let will = combo;
+      if (turn % 4 === 0) will = turn % 8 === 0 ? combo.slice(0, -1) : [swap[combo[0]], ...combo.slice(1)]; // now and then: leaves off the last punch, or opens with the other hand
+      B.plan.push({ call: line, threw: will.join(' ') || 'nothing', right: will === combo }); await wait(350 + 260 * combo.length);
+      for (const [i, p] of will.entries()) { const quick = { jab: 'qjab', cross: 'qcross' }[p] || p; await clip(quick + (1 + (turn + i) % 2), i < will.length - 1); }
     }
   });
   navigator.mediaDevices.getUserMedia = async () => {

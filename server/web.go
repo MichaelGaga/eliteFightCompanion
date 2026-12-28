@@ -22,7 +22,7 @@ import (
 var distFiles embed.FS
 
 func init() { // a PC can have these set wrongly, and then the window stays empty
-	for end, kind := range map[string]string{".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".wav": "audio/wav", ".json": "application/json", ".woff2": "font/woff2"} {
+	for end, kind := range map[string]string{".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".wav": "audio/wav", ".mp4": "video/mp4", ".webm": "video/webm", ".json": "application/json", ".woff2": "font/woff2"} {
 		_ = mime.AddExtensionType(end, kind)
 	}
 }
@@ -79,12 +79,15 @@ func fail(w http.ResponseWriter, err error) {
 }
 
 type Info struct {
-	Version string `json:"version"`
-	Folder  string `json:"folder"`
-	Update  Update `json:"update"`
+	Version   string `json:"version"`
+	Videos    string `json:"videos"`
+	VideoSize int64  `json:"videoSize"`
+	Update    Update `json:"update"`
 }
 
-func (a *App) info() Info { return Info{version, a.store.dir, a.update.state()} }
+func (a *App) info() Info {
+	return Info{version, a.store.videos, a.store.VideoSize(), a.update.state()}
+}
 
 func (a *App) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -115,6 +118,32 @@ func (a *App) routes() http.Handler {
 	}
 	mux.HandleFunc("POST /api/rounds/{id}", save(".json", 1<<20))
 	mux.HandleFunc("POST /api/rounds/{id}/points", save("-points.json", 64<<20))
+	mux.HandleFunc("GET /api/rounds/{id}/points", func(w http.ResponseWriter, r *http.Request) {
+		path, err := a.store.path(r.PathValue("id"), "-points.json")
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, path)
+	})
+	mux.HandleFunc("POST /api/rounds/{id}/video/{kind}", func(w http.ResponseWriter, r *http.Request) {
+		name, err := a.store.SaveVideo(r.PathValue("id"), r.PathValue("kind"), http.MaxBytesReader(w, r.Body, 4<<30))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		send(w, map[string]string{"video": name})
+	})
+	mux.HandleFunc("GET /api/rounds/{id}/video", func(w http.ResponseWriter, r *http.Request) {
+		path, err := a.store.Video(r.PathValue("id"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		http.ServeFile(w, r, path)
+	})
 	mux.HandleFunc("DELETE /api/rounds/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.store.Remove(r.PathValue("id")); err != nil {
 			fail(w, err)
@@ -123,7 +152,8 @@ func (a *App) routes() http.Handler {
 		send(w, a.store.Rounds())
 	})
 	mux.HandleFunc("POST /api/folder", func(w http.ResponseWriter, r *http.Request) {
-		if err := openFolder(a.store.dir); err != nil {
+		_ = os.MkdirAll(a.store.videos, 0o755)
+		if err := openFolder(a.store.videos); err != nil {
 			fail(w, err)
 			return
 		}
