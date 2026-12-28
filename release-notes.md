@@ -1,5 +1,11 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.7.0:
+
+- **Stretch, then bend.** Before the three jabs it now asks you to hold both arms out straight, then bend them with your gloves by your chin. That tells it how long your arms are.
+- **No more hands where they can't be.** For the rest of the round, and when you press Go again, the dots can't land further away than your arm reaches. Boxes, shelves and shiny things behind you are ignored if your glove couldn't be there.
+- **It never gets stuck.** If the camera can't make out your arms, it carries on without the lengths. The lengths are saved with the round, so adding the tracker to its video later uses them too.
+
 New in 0.6.0:
 
 - **It keeps hold of your hands when you guard.** It learns what your gloves look like while your arms are up or hanging, then looks for the gloves themselves. A hand it can't see stays where it was and shows as a ring instead of a dot.

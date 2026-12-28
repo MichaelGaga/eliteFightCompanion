@@ -12,7 +12,8 @@ LINES = {
     **CALLS,
     "back": "Step back, so I can see you from head to feet.", "closer": "Come a bit closer.",
     "side": "Turn side on. Face the bag, with the camera to your side.",
-    "jabs": "Good, I can see you. Now throw three jabs, one at a time.", "crosses": "Nice. Now three crosses, one at a time.",
+    "stretch": "Good, I can see you. Stretch both arms straight out in front of you.", "bend": "Now bend them. Gloves up by your chin.",
+    "jabs": "Good. Now throw three jabs, one at a time.", "crosses": "Nice. Now three crosses, one at a time.",
     "redo": "Let's do that again. Three jabs, one at a time.", "gloves": "Got it. Lift both gloves above your head to start.",
     "ready": "Get ready.", "lost": "I can't see you. Step back into the picture.", "time": "Time. Good round.",
 }

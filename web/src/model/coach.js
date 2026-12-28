@@ -3,6 +3,7 @@
 import { Judge, Punches, Verdict, median, torso } from './judge.js';
 import { Order, handsOf } from './calls.js';
 import { Bag } from './bag.js';
+import { Arms, HOLD } from './arms.js';
 
 export const ROUND = 120;
 export const TIME = { hear: 0.4, first: 3, each: 1.3, breath: 1.1 }; // seconds: to hear the call, to start, between punches, and to stand still before the next call
@@ -18,7 +19,7 @@ export function stand(p, W, H) {
 export class Coach {
   constructor({ taught, say, sound, set = 'mix', seconds = ROUND, random = Math.random }) {
     Object.assign(this, { taught, say, sound, set, seconds, random });
-    this.step = 'find'; this.tip = 'back'; this.checks = { seen: false, side: false, jab: 0, cross: 0 };
+    this.step = 'find'; this.tip = 'back'; this.checks = { seen: false, side: false, stretch: false, bend: false, jab: 0, cross: 0 }; this.limbs = new Arms();
     this.calls = []; this.now = null; this.left = seconds; this.lost = false; this.lead = null; this.bag = 0; this.sure = { L: 0.2, R: 0.2 };
     this.facing = []; this.good = null; this.spoke = -99; this.quiet = 0; this.t = null; this.seenAt = null; this.upAt = null; this.next = null; this.warned = false;
   }
@@ -43,7 +44,7 @@ export class Coach {
     if (this.watcher && grey) { const was = this.onBag, felt = this.watcher.add(t, grey.data, grey.width, grey.height, body && body.p.map((q) => [(q[0] * grey.width) / W, (q[1] * grey.height) / H]), this.judged, this.thud); this.arms = hits; if (was) hits = felt; else this.arms = null; }
     if (this.ear && this.judge) hits = this.listen(t, hits);
     const s = body ? stand(body.p, W, H) : null;
-    this[this.step]?.(t, s, hits, gap);
+    this[this.step]?.(t, s, hits, gap, body);
   }
 
   // Sound says when, never which hand. It first has to prove itself on punches the camera is sure of.
@@ -73,7 +74,16 @@ export class Coach {
     if (t - this.good < 1.2 || this.facing.length < 12 || t < this.quiet) return;
     this.bag = f > 0 ? 1 : -1; this.watch();
     if (this.again_ && this.lead) { this.go('gloves', t); this.speak('gloves', t); return; }
-    this.learn(t, 'jabs');
+    this.limbs = new Arms(); this.checks.stretch = this.checks.bend = false; this.go('stretch', t); this.speak('stretch', t);
+  }
+  // Arms out, then arms bent: that is how long they are. If the camera cannot make it out, it carries on without.
+  stretch(t, s, hits, gap, body) { this.pose('stretch', t, body, () => { this.go('bend', t); this.speak('bend', t); }); }
+  bend(t, s, hits, gap, body) { this.pose('bend', t, body, () => { if (this.gloveFinder) this.gloveFinder.arm = this.limbs.size; this.learn(t, 'jabs'); }); }
+  pose(name, t, body, next) {
+    if (t < this.quiet - 0.3) return this.limbs.start();
+    if (this.limbs.hold(name, t, body?.p)) { this.checks[name] = true; this.sound('tick'); return next(); }
+    if (t - this.since > HOLD.most) return next();
+    this.nag(name, t, 9);
   }
   learn(t, line) { this.heard = { L: [], R: [] }; this.checks.jab = this.checks.cross = 0; this.go('jabs', t); this.speak(line, t); }
   // He throws three. Whichever hand it is, that is his lead hand, so there is no stance to set.

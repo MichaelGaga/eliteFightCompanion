@@ -19,7 +19,7 @@ You can also pick any video you already have, and get a copy with the tracker dr
 - **Bag.** `web/src/model/bag.js` finds the bag by its movement and watches for the jolt of a hit. That says when a punch landed. The glove nearest the bag, the shoulders and the judge say which hand it was. With a bag that never moves, the judge works alone.
 - **Ear.** `web/public/ear.js` measures loudness 200 times a second, and `web/src/model/ear.js` picks out thuds, ignoring the app's own voice and bell. It gets no say until the thuds line up with punches the camera is sure of.
 - **Gloves.** `web/src/model/gloves.js` learns the look of your gloves from arms that are raised or hanging, and finds them again when your hands are up at your face. This is for the dots you see.
-- **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns which hand leads from three jabs and three crosses, then runs the round.
+- **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns how long your arms are (stretch, then bend), learns which hand leads from three jabs and three crosses, then runs the round.
 - **Combos.** They are all in `web/src/model/combos.json`. The voice is recorded from that same list when the app is built.
 - **Drawing on a video.** `web/src/hooks/onVideo.js` reads the file picture by picture with [Mediabunny](https://mediabunny.dev), tracks each one, and writes a new MP4.
 - **Program.** A small Go server (`server/`) shows the app in its own window and keeps your rounds in `%APPDATA%\EliteFight\rounds` and your videos in `Videos\Elite Fight`. It answers your PC only.

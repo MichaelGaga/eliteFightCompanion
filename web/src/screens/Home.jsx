@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
 import { Button, Card, Icon } from '../ui/parts.jsx';
 
-const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'It asks for three jabs and three crosses, so it knows your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes and ticks what you throw.']];
+const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'Arms out, then bent, so it knows how long they are. Then three jabs and three crosses, for your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes and ticks what you throw.']];
 
 export function Home({ rounds, set, onSet, record, onRecord, hear, onHear, space, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
   const [sure, setSure] = useState(''), list = combosIn(set), few = [...list].sort((a, b) => a.length - b.length), show = [0, 0.3, 0.55, 0.8, 1].map((x) => few[Math.round(x * (few.length - 1))]);

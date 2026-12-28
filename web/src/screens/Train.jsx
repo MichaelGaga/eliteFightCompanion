@@ -16,6 +16,8 @@ function Big({ v }) {
   if (v.at === 'loading' && v.hear === 'asking') return say('Press Allow', 'If it asks about the microphone. It is only to hear your punches land.');
   if (v.at === 'loading') return say('Getting ready', 'Starting the body tracker.');
   if (v.step === 'find') return say(...(TIPS[v.tip] || TIPS.hold));
+  if (v.step === 'stretch') return say('Arms out straight', 'Both of them, in front of you. Hold it for a second.');
+  if (v.step === 'bend') return say('Now bend them', 'Gloves up by your chin. Hold it for a second.');
   if (v.step === 'jabs') return say('Throw 3 jabs', 'One at a time, at the bag.');
   if (v.step === 'crosses') return say('Now 3 crosses', 'One at a time, at the bag.');
   if (v.step === 'gloves') return say('Both gloves up', 'Lift them above your head to start.');
@@ -29,7 +31,7 @@ function Big({ v }) {
 export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
-  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['I can see your bag move', true]] : []), ...(v.hears ? [['I can hear your punches', true]] : [])];
+  const rows = v.checks && [['In view', v.checks.seen], ['Side on', v.checks.side], ['Arms out', v.checks.stretch], ['Arms bent', v.checks.bend], [`Jab ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Cross ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['Sees your bag', true]] : []), ...(v.hears ? [['Hears you hit', true]] : [])];
   return <div className={`train ${tint}`}>
     <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}

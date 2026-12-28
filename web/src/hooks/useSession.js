@@ -79,7 +79,7 @@ export function useSession({ version, onDone }) {
   const rate = (ticks) => (ticks.length < 5 ? 0 : Math.round(1000 / median(ticks.slice(1).map((x, i) => x - ticks[i]))));
 
   async function finish(s, v) {
-    const c = s.coach, round = { id: String(s.id), at: s.id, version, set: s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, size: [v.videoWidth, v.videoHeight], tracker: `${s.tracker.size} ${s.tracker.by}`, perSecond: rate(s.ticks), watched: c.onBag ? 'bag' : 'arms', heard: !s.mic ? 'no microphone' : s.ear.trusted || s.ear.leads ? 'yes' : 'not sure enough', calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
+    const c = s.coach, round = { id: String(s.id), at: s.id, version, set: s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, arm: c.limbs.size, size: [v.videoWidth, v.videoHeight], tracker: `${s.tracker.size} ${s.tracker.by}`, perSecond: rate(s.ticks), watched: c.onBag ? 'bag' : 'arms', heard: !s.mic ? 'no microphone' : s.ear.trusted || s.ear.leads ? 'yes' : 'not sure enough', calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
     const shots = s.shots.map((x) => ({ ...x, t: x.t - s.zero })), points = { id: round.id, frames: s.frames, loud: s.loud };
     await new Promise((r) => setTimeout(r, 1800)); // let "Time" be heard, and the last little picture be packed
     const [film, drawn] = await Promise.all([s.film?.stop(), s.drawn?.stop()]); shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';

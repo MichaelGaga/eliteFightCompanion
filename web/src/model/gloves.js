@@ -2,12 +2,13 @@
 // So this learns what his gloves look like whenever an arm is out straight or up in the air, and then looks for that near each hand.
 // A hand it cannot see keeps the place it had against his shoulder, and is marked as unseen.
 const ARM = { L: [11, 13, 15], R: [12, 14, 16] }, HANDS = ['L', 'R'], BINS = 1536;
-export const GLOVE = { past: 0.28, size: 0.13, straight: 0.9, seen: 0.6, enough: 400, clear: 0.9, there: 0.1, wide: 0.5, fore: 0.12, up: 0.1, from: 0.45, tight: 0.15 }; // lengths are in torsos
+// arm: how long his arms are, once he has stretched and bent them: no glove is ever looked for, or kept, further away than that.
+export const GLOVE = { past: 0.28, size: 0.13, straight: 0.9, seen: 0.6, enough: 400, clear: 0.9, there: 0.1, wide: 0.5, fore: 0.12, up: 0.1, from: 0.45, tight: 0.15, hold: 1, slack: 0.12, near: 0.35 }; // lengths are in torsos
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), chop = (x, top) => (x < 0 ? 0 : x > top ? top : x | 0);
 const look = (r, g, b) => { const s = r + g + b + 30, v = Math.max(r, g, b); return (chop(((r / s - 0.15) / 0.45) * 16, 15) * 16 + chop(((b / s - 0.15) / 0.45) * 16, 15)) * 6 + chop((Math.sqrt(v) / 16) * 6, 5); };
 
 export class Gloves {
-  constructor() { this.on = new Float32Array(BINS); this.off = new Float32Array(BINS); this.odds = new Float32Array(BINS); this.nOn = 0; this.nOff = 0; this.clear = 0; this.now = { L: null, R: null }; this.n = 0; this.face = 0; }
+  constructor() { this.on = new Float32Array(BINS); this.off = new Float32Array(BINS); this.odds = new Float32Array(BINS); this.nOn = 0; this.nOff = 0; this.clear = 0; this.now = { L: null, R: null }; this.n = 0; this.face = 0; this.arm = null; }
   get ready() { return this.nOn > GLOVE.enough && this.clear > GLOVE.clear; }
 
   // rgba: the small picture, w wide. p: his 33 points in small pixels, with how well each was seen. front: which way he faces, 1 right or -1 left, if known.
@@ -47,8 +48,9 @@ export class Gloves {
     const out = {}, mid = [(p[11][0] + p[12][0]) / 2, (p[11][1] + p[12][1]) / 2];
     for (const k of HANDS) {
       // Hands up: the tracker is too low, so look higher and wider. Arm going out or hanging down: the tracker knows better, so stay close to it.
-      const A = arm[k], open = Math.max(0, Math.min(1, (far(A.s, A.q) / T - GLOVE.from) / 0.25)), mix = (a, b) => a + (b - a) * open, want = [mix(A.q[0] + front * T * GLOVE.fore, A.glove[0]), mix(A.q[1] - T * GLOVE.up, A.glove[1])], wide = T * mix(GLOVE.wide, GLOVE.tight), floor = open > 0.5 ? 1e9 : Math.max(A.e[1], A.q[1]) + T * 0.05; let best = GLOVE.there;
-      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const X = x + x0, Y = y + y0; if (Y > floor || open < 0.5 && (X - mid[0]) * front < -T * 0.1) continue; const d = Math.hypot(X - want[0], Y - want[1]) / wide; if (d > 1.6) continue; const v = box(x, y) - d * d; if (v > best) { best = v; out[k] = [X, Y]; } }
+      const A = arm[k], open = Math.max(0, Math.min(1, (far(A.s, A.q) / T - GLOVE.from) / 0.25)), mix = (a, b) => a + (b - a) * open, want = [mix(A.q[0] + front * T * GLOVE.fore, A.glove[0]), mix(A.q[1] - T * GLOVE.up, A.glove[1])], wide = T * mix(GLOVE.wide, GLOVE.tight), floor = open > 0.5 ? 1e9 : Math.max(A.e[1], A.q[1]) + T * 0.05; const reach = this.arm && this.arm.upper + this.arm.fore + GLOVE.past, hand = this.arm && this.arm.fore + GLOVE.past * 0.8, sure = Math.max(0, Math.min(1, (A.e[2] - 0.3) / 0.4)); let best = GLOVE.there;
+      for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) { const X = x + x0, Y = y + y0; if (Y > floor || open < 0.5 && (X - mid[0]) * front < -T * 0.1) continue; const d = Math.hypot(X - want[0], Y - want[1]) / wide; if (d > 1.6) continue; let v = box(x, y) - d * d; if (this.arm) { // no arm is longer than his, and a glove hangs off the end of a forearm
+        const s = Math.hypot(X - A.s[0], Y - A.s[1]) / T - reach, f = Math.hypot(X - A.e[0], Y - A.e[1]) / T, off = f > hand ? f - hand : f < hand * GLOVE.near ? hand * GLOVE.near - f : 0; if (s > 0) v -= (s / GLOVE.slack) ** 2; v -= GLOVE.hold * sure * (off / GLOVE.slack) ** 2; } if (v > best) { best = v; out[k] = [X, Y]; } }
     }
     // Gloves together in front of his face look like one: keep them side by side, the one nearer the bag in front.
     if (out.L && out.R && far(out.L, out.R) < T * 0.22) { const m = [(out.L[0] + out.R[0]) / 2, (out.L[1] + out.R[1]) / 2], first = (arm.L.q[0] - arm.R.q[0]) * front > 0 ? 'L' : 'R'; for (const k of HANDS) out[k] = [m[0] + front * T * (k === first ? 0.11 : -0.11), m[1]]; }

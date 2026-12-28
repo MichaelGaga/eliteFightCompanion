@@ -21,7 +21,7 @@ try {
   await page.goto(`${url}?seconds=${seconds}`); await see('What should I call?'); await snap('1-home'); await fits('home');
   if (process.env.SET) await page.getByRole('radio', { name: process.env.SET, exact: true }).click(); ok('recording is on', await page.getByRole('switch', { name: 'Record' }).getAttribute('aria-checked') === 'true');
   await page.getByRole('button', { name: 'Start the round' }).click();
-  await see('Throw 3 jabs', 90000); await snap('2-learning'); await fits('learning');
+  await see('Arms out straight', 90000); await snap('2a-stretch'); await fits('stretch'); await see('Now bend them', 25000); await snap('2b-bend'); await see('Throw 3 jabs', 25000); ok('knows how long his arms are', await page.locator('.checkRow.ok', { hasText: 'Arms ' }).count() === 2); await snap('2-learning'); await fits('learning');
   await see('Now 3 crosses', 40000); ok('knows which hand leads', await page.getByText(mirror ? 'Southpaw' : 'Orthodox').isVisible()); await see('Both gloves up', 40000);
   await see('Listen for the first call', 30000); ok('starts by itself when the gloves go up', true);
   ok('says it is recording', await page.getByText('Recording', { exact: true }).isVisible()); await page.locator('.train.yes').waitFor({ timeout: 30000 }); await snap('3-tick'); await fits('round'); await page.locator('.train.no, .train.yes .words .miss').first().waitFor({ timeout: 45000 }); await snap('4-cross'); // a cross, or from three punches up a tick that names the missing one
