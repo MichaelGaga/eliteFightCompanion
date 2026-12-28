@@ -148,7 +148,7 @@ export class Coach {
   settle(c, t) {
     const v = c.verdict.done; c.done = true; c.ok = v.ok; c.why = v.why; c.hit = v.at === null ? null : +(v.at - c.at).toFixed(2); c.told = +(t - c.at).toFixed(2);
     c.saved = { n: c.n, call: c.call, at: c.at, ok: c.ok, why: c.why, hits: c.hits, hit: c.hit, told: c.told, by: this.onBag ? 'bag' : 'arms', seen: c.seen }; this.calls.push(c.saved);
-    const punches = c.seen.length ? c.seen.map((e) => ({ hand: e.hand, t: c.at + e.t })) : c.arms.filter((e) => e.p >= 0.5); if (punches.length) { c.punches = punches; c.formAt = Math.max(t, punches.at(-1).t + FORM.after + 0.12); }
+    const punches = c.seen.length ? c.seen.map((e) => ({ hand: e.hand, t: c.at + e.t })) : c.arms.filter((e) => e.p >= 0.5); if (punches.length) { c.punches = punches; c.formAt = Math.max(t, punches.at(-1).t + FORM.after + 0.05); }
     this.settled = t; this.sound(c.ok ? 'tick' : 'cross'); this.next = t + (c.ok ? 1 : 1.4) + this.random() * 0.6 + (c.hands.length > 3 ? 0.5 : 0); if (c.formAt) this.next = Math.max(this.next, c.formAt + 0.3);
   }
   // The punches are in and his hands have had time to come home: was his chin down and his guard up? Said out loud only when it was not, and never twice running.

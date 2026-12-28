@@ -6,6 +6,7 @@ New in 0.10.0, from a real round where 8 of 10 crosses were wrong:
 - **It keeps watching the bag on a slow PC.** Under 11 pictures a second it used to give up on the bag and go by your arms alone, which is where most of the wrong crosses came from. Now it holds on down to 5.
 - **Measuring your distance is not a jab.** Pawing at the bag with your lead hand before you throw no longer spoils the call.
 - **No cross before you have had your time.** When it goes by your arms alone, it waits until you are done before it says no.
+- **Less nagging about your guard.** A hand that comes home after a punch, even for a moment, counts as up. It speaks up when a hand clearly dropped.
 - **Lighter during the round.** The video with the tracker on it is now made after the round, while you look at your replay, instead of during it. That leaves more of your PC for tracking. It also moves smoothly now, and the top left corner says how many pictures a second were tracked.
 
 New in 0.9.1:

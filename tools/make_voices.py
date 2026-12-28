@@ -20,8 +20,8 @@ LINES = {
     "ready": "Get ready.", "lost": "I can't see you. Step back into the picture.", "time": "Time. Good round.",
     "chin": "Chin down!", "hands": "Hands up!", "both": "Hands up, chin down!",
 }
-VOICES = {  # Piper's clear ones. Every one of them is tried, and the one a listening program understands best gets the job
-    "man": ["en_US-john-medium", "en_US-bryce-medium", "en_US-norman-medium", "en_GB-alan-medium", "en_GB-northern_english_male-medium"],
+VOICES = {  # Piper's clear ones, free to use. Every one of them is tried, and the one a listening program understands best gets the job
+    "man": ["en_US-john-medium", "en_US-bryce-medium", "en_US-norman-medium", "en_GB-northern_english_male-medium"],
     "woman": ["en_US-kristin-medium", "en_GB-cori-high", "en_GB-jenny_dioco-medium"],
 }
 URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/{lang}/{place}/{name}/{quality}/{voice}.onnx"
