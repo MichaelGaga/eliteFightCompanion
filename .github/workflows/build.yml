@@ -73,6 +73,7 @@ jobs:
           foreach ($side in "", "mirror") {
             $data = Join-Path $env:RUNNER_TEMP "rounds$side"
             $p = Start-Process "../build/EliteFight.exe" -ArgumentList "-no-window", "-data", $data, "-videos", "$data/videos", "-port", "5700" -PassThru
+            $env:BAG = if ($side) { "still" } else { "swings" } # the second round is on a bag that never moves
             Start-Sleep 3; node full-run.mjs http://127.0.0.1:5700/ $data ../pictures 60 $side; if ($LASTEXITCODE) { $code = 1 }
             Stop-Process $p.Id; Start-Sleep 1
           }

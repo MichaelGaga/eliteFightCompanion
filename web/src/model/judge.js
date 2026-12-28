@@ -79,6 +79,7 @@ export class Verdict {
     if (this.done) return this.done;
     const { hands, n, rules } = this, need = (i) => (i ? Math.min(this.sure[hands[i]], rules.next) : this.sure[hands[i]]); // mid combo, a fainter one will do
     if (punch.t - this.last <= 0.08) return null;
+    if (punch.either) { this.land(n, punch); return this.done; } // it landed, but which hand is too close to say: he gets the benefit of the doubt
     if (punch.hand === hands[n]) { if (punch.p >= need(n)) this.land(n, punch); }
     else if (hands.length > 2 && !this.missed && punch.hand === hands[n + 1] && punch.p >= rules.skip) this.land(n + 1, punch);
     else if (!n && hands.length < 3 && punch.p >= rules.wrong) this.done = { ok: false, why: 'hand', at: punch.t };

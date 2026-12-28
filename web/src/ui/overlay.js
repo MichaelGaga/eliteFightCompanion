@@ -1,9 +1,10 @@
 // Draws what the tracker saw onto a picture: lines, glove dots, and the call with its tick or cross. For the videos that get saved.
 import { PUNCH, split } from '../model/calls.js';
-import { HANDS, LINES, dot } from './Body.jsx';
+import { BAG, HANDS, LINES, dot } from './Body.jsx';
 
-export function overlay(g, W, H, p, lead, call) {
+export function overlay(g, W, H, p, lead, call, bag) {
   const k = Math.min(W, H) / 100;
+  if (bag) { g.strokeStyle = BAG; g.lineWidth = k * 0.6; g.setLineDash([k * 2, k * 1.4]); g.beginPath(); g.roundRect(bag[0] * W, bag[1] * H, bag[2] * W, bag[3] * H, k * 1.5); g.stroke(); g.setLineDash([]); }
   if (p) {
     g.strokeStyle = '#ffffffd9'; g.lineWidth = k * 0.9; g.lineCap = 'round'; g.beginPath(); for (const [a, b] of LINES) { g.moveTo(p[a][0], p[a][1]); g.lineTo(p[b][0], p[b][1]); } g.stroke();
     for (const [i, h] of HANDS) { g.fillStyle = dot(h, lead); g.beginPath(); g.arc(p[i][0], p[i][1], k * 2.6, 0, 7); g.fill(); }

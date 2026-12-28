@@ -2,8 +2,10 @@
 // It knows nothing about screens or cameras. It is given body points and the time, and it speaks through `say` and `sound`.
 import { Judge, Punches, Verdict, median, torso } from './judge.js';
 import { Order, handsOf } from './calls.js';
+import { Bag } from './bag.js';
 
 export const ROUND = 120;
+export const TIME = { hear: 0.4, first: 3, each: 1.3, breath: 1.1 }; // seconds: to hear the call, to start, between punches, and to stand still before the next call
 const MUST = [0, 11, 12, 23, 24, 27, 28], other = (h) => (h === 'L' ? 'R' : 'L');
 
 // What the camera makes of where he stands. p: 33 points as [x, y, seen], in picture sizes.
@@ -23,19 +25,22 @@ export class Coach {
   speak(line, t) { const long = this.say(line) || 1; this.spoke = t; this.quiet = t + long; return long; }
   go(step, t) { this.step = step; this.since = t; this.tip = null; }
   nag(line, t, every = 7) { this.tip = line; if (t > this.quiet + 1 && t - this.spoke > every) this.speak(line, t); }
-  watch() { this.judge = new Judge(this.taught, this.bag); this.punches = new Punches(0.2); }
+  watch() { this.judge = new Judge(this.taught, this.bag); this.punches = new Punches(0.2); if (!this.again_ || this.watcher?.side !== this.bag) this.watcher = new Bag(this.bag); }
+  // The bag's own word counts once it has been seen taking two punches. A bag that never moves, or no bag at all: the arms decide, as before.
+  get onBag() { return !!this.watcher?.found && this.watcher.quick && this.watcher.hits.length > 1; }
 
   // Learned already in this sitting: go straight to "gloves up".
   again() { this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
 
-  // One picture. body is null when nobody was found in it.
-  picture(t, body, W, H) {
+  // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, w, h }.
+  picture(t, body, W, H, grey) {
     const gap = this.t === null ? 0 : Math.min(0.5, t - this.t); this.t = t; let hits = [];
     if (body) {
       if (this.seenAt === null || t - this.seenAt > 0.5) this.backAt = t;
       this.seenAt = t;
-      if (this.judge) hits = this.judge.add(t, body.p, body.w).flatMap((m) => this.punches.add(m));
+      if (this.judge) { const now = this.judge.add(t, body.p, body.w); this.judged = [...(this.judged || []), ...now].slice(-40); hits = now.flatMap((m) => this.punches.add(m)); }
     }
+    if (this.watcher && grey) { const was = this.onBag, felt = this.watcher.add(t, grey.data, grey.w, grey.h, body && body.p.map((q) => [(q[0] * grey.w) / W, (q[1] * grey.h) / H]), this.judged); this.arms = hits; if (was) hits = felt; else this.arms = null; }
     const s = body ? stand(body.p, W, H) : null;
     this[this.step]?.(t, s, hits, gap);
   }
@@ -54,18 +59,19 @@ export class Coach {
   learn(t, line) { this.heard = { L: [], R: [] }; this.checks.jab = this.checks.cross = 0; this.go('jabs', t); this.speak(line, t); }
   // He throws three. Whichever hand it is, that is his lead hand, so there is no stance to set.
   jabs(t, s, hits) {
-    this.hear(hits); const { L, R } = this.heard, h = L.length >= R.length ? 'L' : 'R', n = this.heard[h].length;
+    this.hear(hits, this.heard.R.length > this.heard.L.length ? 'R' : 'L'); const { L, R } = this.heard, h = L.length >= R.length ? 'L' : 'R', n = this.heard[h].length;
     this.checks.jab = Math.min(3, n);
     if (n >= 3 && n - this.heard[other(h)].length >= 2) { this.lead = h; this.jabbed = this.heard[h]; this.heard = { L: [], R: [] }; this.go('crosses', t); this.speak('crosses', t); } else if (n > 6) this.learn(t, 'redo'); else this.nag('jabs', t, 9);
   }
   crosses(t, s, hits) {
-    this.hear(hits); const h = other(this.lead), n = this.heard[h].length; this.checks.cross = Math.min(3, n);
+    this.hear(hits, other(this.lead)); const h = other(this.lead), n = this.heard[h].length; this.checks.cross = Math.min(3, n);
     if (this.heard[this.lead].length >= 3 && this.heard[this.lead].length > n) return this.learn(t, 'redo');
     if (n < 3) return this.nag('crosses', t, 9);
     const sure = (list) => Math.max(0.15, Math.min(0.2, median(list.map((e) => e.p)) / 2)); // softer hitters get a softer line
     this.sure = { [this.lead]: sure(this.jabbed), [h]: sure(this.heard[h]) }; this.go('gloves', t); this.speak('gloves', t);
   }
-  hear(hits) { for (const e of hits) { const list = this.heard[e.hand]; if (e.p >= 0.25 && e.t > this.quiet - 0.2 && (!list.length || e.t - list.at(-1).t > 0.4)) list.push(e); } }
+  // Too close to say which hand: then it was the one he was asked for.
+  hear(hits, asked) { for (const e of hits) { const list = this.heard[e.either ? asked : e.hand]; if (e.p >= 0.25 && e.t > this.quiet - 0.2 && (!list.length || e.t - list.at(-1).t > 0.4)) list.push(e); } }
   gloves(t, s) {
     if (!s?.up) { this.upAt = null; return this.nag('gloves', t, 10); }
     this.upAt ??= t; if (t - this.upAt < 0.5 || t < this.quiet) return;
@@ -83,18 +89,27 @@ export class Coach {
     this.left = Math.max(0, this.left - gap);
     if (!this.warned && this.left <= 10) { this.warned = true; this.sound('clap'); }
     const c = this.now;
+    if (this.onBag && hits.length && t < (this.settled ?? 0) + 6) this.next = Math.max(this.next, hits.at(-1).t + TIME.breath); // let him finish before the next one
     if (c && !c.done) {
-      for (const e of hits) if (e.t > c.at + 0.15 && e.t <= c.until && !c.done) { c.seen.push({ hand: e.hand, t: +(e.t - c.at).toFixed(2), p: +e.p.toFixed(2) }); const over = c.verdict.add(e); c.hits = [...c.verdict.hits]; if (over) this.settle(c, t); }
+      for (const e of this.arms || []) if (e.t > c.at + TIME.hear) c.arms.push(e);
+      for (const e of hits) if (e.t > c.at + TIME.hear && e.t <= c.until && !c.done) { c.seen.push({ hand: e.hand, t: +(e.t - c.at).toFixed(2), p: +e.p.toFixed(2) }); const n = c.verdict.n, over = c.verdict.add(e); if (c.verdict.n > n) c.until = Math.max(c.until, e.t + TIME.each); c.hits = [...c.verdict.hits]; if (over) this.settle(c, t); }
+      if (!c.done && this.armsSay(c, t)) this.settle(c, t);
       if (!c.done && t > c.until + 0.3) { c.verdict.over(); this.settle(c, t); }
     }
     if (this.now && !this.now.done || t < this.next) return;
     if (this.left <= 0) { this.now = null; this.go('done', t); this.sound('bell'); this.speak('time', t); return; }
     const call = this.line.next(1 - this.left / this.seconds), hands = handsOf(call, this.lead), long = this.speak(call, t);
-    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + 1.1 + 0.45 * hands.length, seen: [], hits: [], verdict: new Verdict(hands, this.sure) };
+    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first, seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure) };
+  }
+  // The bag took a hit but not every one showed on it, and he has stopped: his arms may say the rest. Only arms that moved as the bag was hit count.
+  armsSay(c, t) {
+    if (!c.verdict.n || c.verdict.done || !c.arms.length || t < Math.max(c.seen.at(-1).t + c.at, c.arms.at(-1).t) + 0.65) return false;
+    const v = new Verdict(c.hands, this.sure); for (const e of c.arms) if (e.t > c.at + c.seen[0].t - 0.5) v.add(e); if (!v.done?.ok) return false;
+    c.verdict = v; c.hits = [...v.hits]; return true;
   }
   settle(c, t) {
     const v = c.verdict.done; c.done = true; c.ok = v.ok; c.why = v.why; c.hit = v.at === null ? null : +(v.at - c.at).toFixed(2); c.told = +(t - c.at).toFixed(2);
     this.calls.push({ n: c.n, call: c.call, at: c.at, ok: c.ok, why: c.why, hits: c.hits, hit: c.hit, told: c.told, seen: c.seen });
-    this.sound(c.ok ? 'tick' : 'cross'); this.next = t + (c.ok ? 1 : 1.4) + this.random() * 0.6 + (c.hands.length > 3 ? 0.5 : 0);
+    this.settled = t; this.sound(c.ok ? 'tick' : 'cross'); this.next = t + (c.ok ? 1 : 1.4) + this.random() * 0.6 + (c.hands.length > 3 ? 0.5 : 0);
   }
 }

@@ -1,5 +1,13 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.5.0, from the first real round on a real bag:
+
+- **It watches your bag, not just your arms.** A bag only jumps when something hits it, so a tick now comes when the punch lands, not when your gloves twitch. It finds the bag by itself while you throw the three jabs and three crosses, and draws a blue dashed box where it sees it.
+- **No more ticks for punches you did not throw.**
+- **More time.** You get about three seconds to start after a call, and the next call waits until you have stopped punching.
+- If it can't tell which hand landed, you get the benefit of the doubt instead of a cross.
+- A bag that never moves, like a wall bag, still works the old way, from your arms.
+
 New in 0.4.0:
 
 - **Add the tracker to a video you already have.** Pick any video on the home screen and you get a copy with the lines and glove dots drawn on, in your `Videos\Elite Fight` folder. Your own video is not changed, and nothing is uploaded. MP4, MOV, WebM and MKV work, sideways phone videos too.

@@ -16,6 +16,7 @@ You can also pick any video you already have, and get a copy with the tracker dr
 
 - **Tracker.** Google's MediaPipe finds 33 points on your body in every webcam picture, on your PC.
 - **Judge.** A small model (`web/src/model/taught.json`) looks at 0.4 seconds of those points and says how much it looks like a punch from each hand. `web/src/model/judge.js` turns that into punches, and punches into a tick or a cross.
+- **Bag.** `web/src/model/bag.js` finds the bag by its movement and watches for the jolt of a hit. That says when a punch landed. The glove nearest the bag, the shoulders and the judge say which hand it was. With a bag that never moves, the judge works alone.
 - **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns which hand leads from three jabs and three crosses, then runs the round.
 - **Combos.** They are all in `web/src/model/combos.json`. The voice is recorded from that same list when the app is built.
 - **Drawing on a video.** `web/src/hooks/onVideo.js` reads the file picture by picture with [Mediabunny](https://mediabunny.dev), tracks each one, and writes a new MP4.
@@ -27,6 +28,7 @@ Videos stay on your PC, and no microphone is used. Nothing is sent anywhere exce
 
 - See you from behind the bag. The camera has to be to your side.
 - Tell a hook from an uppercut or a straight punch. It checks which hand landed, and in what order. We tried, and a webcam from the side named them right too rarely to be fair.
+- Always keep the glove dots on dark gloves in front of a dark wall. The ticks no longer hang on that, but light on you or brighter gloves help.
 - Kicks, free bag work and phones. Those come later.
 
 ## Build it

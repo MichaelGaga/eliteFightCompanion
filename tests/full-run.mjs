@@ -1,5 +1,5 @@
 // Plays a whole round against the recorded boxer in a real browser, then checks what landed on disk.
-// Usage: node full-run.mjs <address> <data folder> <folder for pictures> [seconds] [mirror]      BROWSER=path to use another browser than Edge
+// Usage: node full-run.mjs <address> <data folder> <folder for pictures> [seconds] [mirror]      BROWSER=path to use another browser than Edge. BAG=still for a bag that never moves
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 const [url, data, out, seconds = '40', mirror] = process.argv.slice(2), here = process.env.TESTS || path.dirname(fileURLToPath(import.meta.url)); fs.mkdirSync(out, { recursive: true });
@@ -14,6 +14,7 @@ page.on('request', (r) => { const u = r.url(); if (!u.startsWith(away) && !/^(bl
 await page.route('**/test-boxer/*', (r) => r.fulfill({ body: fs.readFileSync(path.join(here, 'boxer', path.basename(r.request().url()))) }));
 let films = {}; await page.route('**/test-film/*', (r) => r.fulfill({ body: fs.readFileSync(films[path.basename(r.request().url())]), contentType: 'video/mp4' }));
 await page.addInitScript({ path: path.join(here, 'boxer.js') }); if (mirror) await page.addInitScript(() => { window.boxer.mirror = true; });
+const still = process.env.BAG === 'still'; if (still) await page.addInitScript(() => { window.boxer.still = true; });
 const snap = (n) => page.screenshot({ path: path.join(out, `${mirror ? 'southpaw-' : ''}${n}.png`) }), see = (t, ms = 30000) => page.getByText(t, { exact: false }).first().waitFor({ timeout: ms });
 const fits = async (name) => { const said = await page.evaluate(() => { const out = [], r = document.scrollingElement; if (r.scrollWidth > innerWidth + 1) out.push('slides sideways'); for (const e of document.querySelectorAll('button, h1, h2, .checkRow, .fig')) { if (!e.offsetParent) continue; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2) out.push(e.textContent.slice(0, 30)); } return out; }); ok(`${name}: everything fits`, !said.length, said.join(' | ')); };
 try {
@@ -34,6 +35,7 @@ try {
   // From three punches up the app ticks and names the one it missed. So a combo with one wrong punch must not get a clean tick, and a right one must not get a cross.
   const fair = (m) => (m.right ? m.ok : m.call.split(' ').length > 2 ? m.why !== 'clean' : !m.ok), agree = marks.filter(fair).length, full = marks.filter((m) => m.right && m.why === 'clean').length; console.log(`     ${full} of ${marks.filter((m) => m.right).length} right ones ticked with every punch seen`); for (const m of marks) if (!fair(m)) console.log('     disagrees:', m.call, 'threw', m.threw, '->', m.ok ? 'tick' : 'cross', m.why, JSON.stringify(m.seen));
   const told = marks.filter((m) => m.ok).map((m) => m.told - m.hit).sort((a, b) => a - b); ok('ticks and crosses match what he threw', agree / marks.length >= Number(process.env.LEAST || 0.8), `${agree} of ${marks.length}. The tick comes ${told[told.length >> 1]?.toFixed(2)} s after the punch lands`);
+  ok(still ? 'a bag that never moves: goes by his arms' : 'goes by the bag', round.watched === (still ? 'arms' : 'bag'));
   const film = path.join(data, 'videos', round.video || 'none'); ok('the video is on disk, under a name he can read', fs.existsSync(film) && fs.statSync(film).size > 200000, `${round.video} ${Math.round(fs.statSync(film).size / 1000)} KB, starts ${round.videoAt} s before the bell`);
   const two = path.join(data, 'videos', round.drawn || 'none'); ok('and a second one with the tracker on it', fs.existsSync(two) && /with tracker/.test(two) && fs.statSync(two).size > 200000, `${round.drawn} ${Math.round(fs.statSync(two).size / 1000)} KB`);
   films = { plain: film, drawn: two }; const last1 = round.calls.at(-1), look = (which) => page.evaluate(async ([which, to]) => { // counts the tracker's own green and yellow in one picture of the video

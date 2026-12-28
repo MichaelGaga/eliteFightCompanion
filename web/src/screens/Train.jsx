@@ -28,20 +28,20 @@ function Big({ v }) {
 export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
-  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3]];
+  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['I can see your bag move', true]] : [])];
   return <div className={`train ${tint}`}>
     <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
       {v.filming && <p className="filming"><i />Recording</p>}
       <Button look="ondark" icon="stop" onClick={onStop}>Stop</Button></header>
     <div className={`stage ${v.at === 'trouble' ? 'alone' : ''}`}>
-      <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} />}</section>
+      <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} bag={v.bag} />}</section>
       <section className="says" aria-live="polite">
         {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={onRetry}>Try again</Button></> : <Big v={v} />}
       </section>
     </div>
     <footer>
-      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand</p></>
+      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}</p></>
         : rows ? rows.map(([name, ok]) => <p key={name} className={`checkRow ${ok ? 'ok' : ''}`}><Icon name={ok ? 'check' : 'next'} />{name}</p>) : <p className="note">The video stays on this PC.</p>}
       {v.perSecond > 0 && <p className={`speed ${v.perSecond < 14 ? 'slow' : ''}`}>{v.perSecond} pictures a second{v.perSecond < 14 ? '. That is slow: close other apps or add light' : ''}</p>}
     </footer>

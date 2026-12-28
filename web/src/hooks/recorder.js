@@ -19,9 +19,9 @@ export class Drawn {
     this.stream = c.captureStream(); this.recorder = new Recorder(this.stream, sound);
   }
   get kind() { return this.recorder.kind; }
-  picture(video, p, lead, call) {
+  picture(video, p, lead, call, bag) {
     const g = this.pen, W = this.canvas.width, H = this.canvas.height; g.drawImage(video, 0, 0, W, H);
-    overlay(g, W, H, p, lead, call);
+    overlay(g, W, H, p, lead, call, bag);
   }
   async stop() { const film = await this.recorder.stop(); this.stream.getTracks().forEach((t) => t.stop()); return film; }
 }
