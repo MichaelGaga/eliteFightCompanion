@@ -119,14 +119,11 @@ func main() {
 	}()
 	fmt.Println("Elite Fight", version, "is on:", fmt.Sprintf("http://127.0.0.1:%d/", used))
 	if !*noWindow {
-		open := func() (<-chan struct{}, error) {
-			return openWindow(fmt.Sprintf("http://127.0.0.1:%d/", used), *folder)
-		}
-		closed, err := open()
+		closed, err := openWindow(fmt.Sprintf("http://127.0.0.1:%d/", used), *folder)
 		if err != nil {
 			tellUser("Elite Fight is on, but no browser could be opened. On this PC, go to:\n" + fmt.Sprintf("http://127.0.0.1:%d/", used))
 		}
-		go app.stopWithWindow(closed, open)
+		go app.stopWithWindow(closed)
 		go func() { // look for a newer version now, and twice a day while the window stays open
 			for wait := 3 * time.Second; ; wait = 12 * time.Hour {
 				time.Sleep(wait)
@@ -146,13 +143,9 @@ func main() {
 	}
 }
 
-// How long the window gets to show up: after its browser has already ended, and when the browser is still there but shows nothing.
-var lateEnded, lateOpen = 3 * time.Second, 15 * time.Second
-
 // Closing the window stops Elite Fight, so nothing keeps running unseen.
 // closed is told when a window of our own ends; it is nil when the page opened as a tab in a normal browser.
-// Right after an update the last window can still be closing, and it swallows the new one. So a window that never shows up is opened once more.
-func (a *App) stopWithWindow(closed <-chan struct{}, open func() (<-chan struct{}, error)) {
+func (a *App) stopWithWindow(closed <-chan struct{}) {
 	wait := 20 * time.Second
 	if closed != nil {
 		wait = 5 * time.Minute // our own window tells us itself; this is only a safety net
@@ -160,7 +153,6 @@ func (a *App) stopWithWindow(closed <-chan struct{}, open func() (<-chan struct{
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	var ended time.Time
-	started, again := time.Now(), closed != nil
 	for {
 		select {
 		case <-a.quit:
@@ -172,15 +164,7 @@ func (a *App) stopWithWindow(closed <-chan struct{}, open func() (<-chan struct{
 			a.mu.Lock()
 			gone := a.windowSeen && a.windows == 0 && time.Since(a.windowGone) > wait
 			never := !a.windowSeen && !ended.IsZero() && time.Since(ended) > 20*time.Second
-			late := again && !a.windowSeen && (!ended.IsZero() && time.Since(ended) > lateEnded || time.Since(started) > lateOpen)
 			a.mu.Unlock()
-			if late {
-				again = false
-				if c, err := open(); err == nil && c != nil {
-					closed, ended, wait = c, time.Time{}, 5*time.Minute
-				}
-				continue
-			}
 			if gone || never {
 				a.stop()
 				return

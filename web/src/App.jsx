@@ -37,7 +37,8 @@ function useKept(name, first) {
 export function App() {
   const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [set, setSet] = useKept('set', 'mix'), [record, setRecord] = useKept('record', true), [hear, setHear] = useKept('hear', true), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
   const state = info?.update?.state;
-  const load = useCallback(() => call('/api/host/info').then((i) => { setInfo(i); setLost(false); }, () => setLost(true)), []);
+  const mine = useRef(''); // the version this window was opened with. If another one answers, an update has opened its own window, and this one is a leftover
+  const load = useCallback(() => call('/api/host/info').then((i) => { mine.current ||= i.version; if (i.version !== mine.current) return window.close(); setInfo(i); setLost(false); }, () => setLost(true)), []);
   const loadRounds = useCallback(() => call('/api/rounds').then(setRounds, () => {}), []);
   useEffect(() => {
     load(); loadRounds();
