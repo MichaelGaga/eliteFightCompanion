@@ -5,6 +5,7 @@ New in 0.7.0:
 - **Stretch, then bend.** Before the three jabs it now asks you to hold both arms out straight, then bend them with your gloves by your chin. That tells it how long your arms are.
 - **No more hands where they can't be.** For the rest of the round, and when you press Go again, the dots can't land further away than your arm reaches. Boxes, shelves and shiny things behind you are ignored if your glove couldn't be there.
 - **It never gets stuck.** If the camera can't make out your arms, it carries on without the lengths. The lengths are saved with the round, so adding the tracker to its video later uses them too.
+- **The window comes back after an update.** Now and then the old window was still closing and swallowed the new one. It now opens again by itself.
 
 New in 0.6.0:
 
