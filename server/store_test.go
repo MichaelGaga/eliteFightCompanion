@@ -1,0 +1,65 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestRounds(t *testing.T) {
+	dir := t.TempDir()
+	s, err := openStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(newApp(s).routes())
+	defer srv.Close()
+	ask := func(method, path, body string, ours bool, host string) (int, string) {
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		if ours {
+			req.Header.Set("X-EliteFight", "1")
+		}
+		if host != "" {
+			req.Host = host
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		raw := make([]byte, 4096)
+		n, _ := r.Body.Read(raw)
+		return r.StatusCode, strings.TrimSpace(string(raw[:n]))
+	}
+	for _, c := range []struct {
+		method, path, body string
+		ours               bool
+		host               string
+		code               int
+		says               string
+	}{
+		{"GET", "/api/rounds", "", false, "", 200, "[]"},
+		{"POST", "/api/rounds/1798000000000", `{"id":1}`, true, "", 200, ""},
+		{"POST", "/api/rounds/1798000000000/points", `[1,2]`, true, "", 200, ""},
+		{"POST", "/api/rounds/1799000000000", `{"id":2}`, true, "", 200, ""},
+		{"GET", "/api/rounds", "", false, "", 200, `[{"id":2},{"id":1}]`},
+		{"POST", "/api/rounds/1798000000000", `{"id":`, true, "", 400, ""}, // half a round is refused
+		{"POST", "/api/rounds/1798000000000", `{}`, false, "", 403, ""},    // another page cannot write
+		{"POST", "/api/rounds/..%2F..%2Fevil", `{}`, true, "", 400, ""},    // nor reach other folders
+		{"GET", "/api/rounds", "", false, "evil.example", 403, ""},         // nor use a made-up name
+		{"DELETE", "/api/rounds/1798000000000", "", true, "", 200, `[{"id":2}]`},
+		{"DELETE", "/api/rounds/1798000000000", "", true, "", 404, ""},
+	} {
+		code, got := ask(c.method, c.path, c.body, c.ours, c.host)
+		if code != c.code || c.says != "" && got != c.says {
+			t.Errorf("%s %s: %d %q", c.method, c.path, code, got)
+		}
+	}
+	left, _ := os.ReadDir(filepath.Join(dir, "rounds"))
+	if len(left) != 1 {
+		t.Errorf("files left: %v", left)
+	}
+}

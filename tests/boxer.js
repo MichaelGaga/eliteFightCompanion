@@ -1,0 +1,29 @@
+// A stand-in for the webcam: a recorded boxer (CMU motion data, free to use) who hears the app's voice and answers it.
+// Now and then he gets it wrong on purpose, so the test can see whether crosses land as well as ticks.
+window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, log: [] };
+(() => {
+  const B = window.boxer, wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 640, H = 480; let I, blob, pen, busy = false, n = 0, armsUp = false;
+  const load = async () => { I = await (await fetch('/test-boxer/boxer.json')).json(); blob = await (await fetch('/test-boxer/boxer.bin')).blob(); };
+  const clip = async (name) => { B.clip = name; B.from = performance.now(); await wait((I[name].length * 1000) / 30); if (B.clip === name && name !== 'up') { B.clip = 'idle'; B.from = performance.now(); } };
+  const pick = (list) => list[n++ % list.length], JAB = ['jab1', 'jab2', 'jab3'], CROSS = ['cross1', 'cross2', 'cross3', 'cross4'], BOTH = ['both1', 'both2', 'both3'];
+  async function draw() {
+    if (busy) return; busy = true;
+    const list = I[B.clip], k = Math.floor(((performance.now() - B.from) * 30) / 1000), at = list[B.clip === 'idle' ? k % list.length : Math.min(k, list.length - 1)];
+    const pic = await createImageBitmap(blob.slice(at[0], at[0] + at[1])); pen.save(); if (B.mirror) { pen.translate(W, 0); pen.scale(-1, 1); }
+    if (B.away) { pen.fillStyle = '#a8b0b6'; pen.fillRect(0, 0, W, H); } else pen.drawImage(pic, 0, 0, W, H); pen.restore(); pic.close(); busy = false;
+  }
+  window.addEventListener('said', async ({ detail: line }) => {
+    B.log.push([Math.round(performance.now()), line]);
+    if (line === 'jabs' || line === 'crosses' || line === 'redo') { await wait(3900); for (let i = 0; i < 3; i++) { await clip(pick(line === 'crosses' ? CROSS : JAB)); await wait(500); } }
+    if (line === 'gloves') { await wait(3200); armsUp = true; clip('up'); }
+    if (line === 'ready') { await wait(500); armsUp = false; B.clip = 'idle'; B.from = performance.now(); }
+    if (line in { jab: 1, cross: 1, jabcross: 1 }) {
+      const turn = B.plan.length + 1, right = turn % 4 !== 0, nothing = turn % 8 === 0, will = right ? line : nothing ? 'nothing' : line === 'cross' ? 'jab' : 'cross';
+      B.plan.push({ call: line, threw: will, right }); if (nothing) return; await wait(line === 'jabcross' ? 750 : 520); await clip(pick(will === 'jab' ? JAB : will === 'cross' ? CROSS : BOTH));
+    }
+  });
+  navigator.mediaDevices.getUserMedia = async () => {
+    await load(); const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); pen = c.getContext('2d'); await draw(); setInterval(draw, 33); return c.captureStream(30);
+  };
+  navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'boxer', label: 'Recorded boxer' }];
+})();

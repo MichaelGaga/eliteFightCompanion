@@ -1,0 +1,47 @@
+import { CALLS, WHY, clock, stanceName } from '../model/calls.js';
+import { Body } from '../ui/Body.jsx';
+import { Button, Icon, Mark } from '../ui/parts.jsx';
+
+const TIPS = { back: ['Step back', 'I need to see you from head to feet.'], closer: ['Come closer', 'You are too small in the picture.'], side: ['Turn side on', 'Face the bag, with the camera to your side.'], hold: ['Hold it there', 'I can see you.'] };
+const TROUBLE = {
+  off: ['The camera is switched off for this app', 'Press Try again, then press Allow when it asks. If it does not ask: Windows Settings, Privacy and security, Camera, and turn on camera access for desktop apps.'],
+  none: ['No camera found', 'Plug a webcam in, then press Try again.'], busy: ['Another app is using the camera', 'Close Zoom, Teams, OBS or the Camera app, then press Try again.'],
+  gone: ['The camera was unplugged', 'Plug it back in, then press Try again.'], other: ['The camera did not start', 'Press Try again. If it keeps happening, send me the line below.'],
+};
+
+function Big({ v }) {
+  const say = (title, text) => <><h1>{title}</h1>{text && <p>{text}</p>}</>;
+  if (v.at === 'camera') return say('Press Allow', 'Your browser asks once if this app may use the camera.');
+  if (v.at === 'loading') return say('Getting ready', 'Starting the body tracker.');
+  if (v.step === 'find') return say(...(TIPS[v.tip] || TIPS.hold));
+  if (v.step === 'jabs') return say('Throw 3 jabs', 'One at a time, at the bag.');
+  if (v.step === 'crosses') return say('Now 3 crosses', 'One at a time, at the bag.');
+  if (v.step === 'gloves') return say('Both gloves up', 'Lift them above your head to start.');
+  if (v.step === 'count') return <h1 className="count">{v.countdown || 1}</h1>;
+  if (v.step === 'done') return say('Time', 'Packing up your round.');
+  if (v.lost) return say('I can’t see you', 'The clock is stopped. Step back into the picture.');
+  const c = v.call; if (!c) return say('Here we go', 'Listen for the first call.');
+  return <><h1 className="callName">{CALLS[c.call].name}</h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? WHY[c.why] : ' '}</p></>;
+}
+
+export function Train({ session, onStop, onCamera }) {
+  const { view: v, video } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
+  const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
+  const rows = v.checks && [['I can see all of you', v.checks.seen], ['You are side on', v.checks.side], [`Your jab, ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Your cross, ${v.checks.cross} of 3`, v.checks.cross >= 3]];
+  return <div className={`train ${tint}`}>
+    <header className="top"><Mark /><p className="grow">{v.lead ? stanceName(v.lead) : 'Jab and cross, 2 minutes'}</p>
+      {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+      <Button look="ondark" icon="stop" onClick={onStop}>Stop</Button></header>
+    <div className={`stage ${v.at === 'trouble' ? 'alone' : ''}`}>
+      <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline />{v.at === 'on' && <Body p={v.body} W={W} H={H} lead={v.lead} />}</section>
+      <section className="says" aria-live="polite">
+        {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={() => session.start()}>Try again</Button></> : <Big v={v} />}
+      </section>
+    </div>
+    <footer>
+      {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div><p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand</p></>
+        : rows ? rows.map(([name, ok]) => <p key={name} className={`checkRow ${ok ? 'ok' : ''}`}><Icon name={ok ? 'check' : 'next'} />{name}</p>) : <p className="note">The video stays on this PC.</p>}
+      {v.perSecond > 0 && <p className={`speed ${v.perSecond < 14 ? 'slow' : ''}`}>{v.perSecond} pictures a second{v.perSecond < 14 ? '. That is slow: close other apps or add light' : ''}</p>}
+    </footer>
+  </div>;
+}

@@ -4,3 +4,5 @@ dist/
 test-pages/
 *.syso
 *.exe
+web/public/say/
+tests/node_modules

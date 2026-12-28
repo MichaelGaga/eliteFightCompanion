@@ -1,0 +1,65 @@
+// The window: home, the round, and the replay after it. Keeps in touch with the program behind it.
+import { useCallback, useEffect, useState } from 'react';
+import { call } from './model/store.js';
+import { useSession } from './hooks/useSession.js';
+import { Home } from './screens/Home.jsx';
+import { Review } from './screens/Review.jsx';
+import { Train } from './screens/Train.jsx';
+import { Bar, Button, Mark } from './ui/parts.jsx';
+
+// Says when a newer version is ready, and shows how the update is going.
+function UpdateBar({ u, version, act }) {
+  const go = (what) => act({ do: what }), later = (name) => <Button look="line" className="tight" onClick={() => go('later')}>{name}</Button>;
+  const said = {
+    looking: 'Looking for a newer version…', newest: `You have the newest version (${version}).`,
+    offline: 'Could not look for updates just now. Check your internet and try again.',
+    ready: `Version ${u.version} is ready. You have ${version}.`, downloading: `Downloading version ${u.version}… ${u.percent}%`,
+    failed: 'The update did not finish, and nothing has changed. Check your internet and try again.',
+  }[u.state];
+  if (!said) return null;
+  return <div className="update" role="status"><p className="grow">{said}</p>
+    {u.state === 'ready' && <>{later('Later')}<Button className="tight" onClick={() => go('install')}>Update now</Button></>}
+    {u.state === 'failed' && <>{later('Later')}<Button className="tight" onClick={() => go('install')}>Try again</Button></>}
+    {u.state === 'offline' && <>{later('Close')}<Button className="tight" onClick={() => go('check')}>Try again</Button></>}
+    {u.state === 'newest' && later('Close')}
+    {u.state === 'downloading' && <Bar value={u.percent} color="#00C896" height={8} />}
+  </div>;
+}
+
+export function App() {
+  const [info, setInfo] = useState(null), [rounds, setRounds] = useState([]), [screen, setScreen] = useState('home'), [last, setLast] = useState(null), [ended, setEnded] = useState(false), [lost, setLost] = useState(false), [oops, setOops] = useState('');
+  const state = info?.update?.state;
+  const load = useCallback(() => call('/api/host/info').then((i) => { setInfo(i); setLost(false); }, () => setLost(true)), []);
+  const loadRounds = useCallback(() => call('/api/rounds').then(setRounds, () => {}), []);
+  useEffect(() => {
+    load(); loadRounds();
+    const timer = setInterval(load, 2500), open = new EventSource('/api/host/window'); // tells the program the window is open
+    return () => { clearInterval(timer); open.close(); };
+  }, [load, loadRounds]);
+  useEffect(() => { // follow a download closely, then make way for the new version
+    if (state === 'downloading') { const t = setInterval(load, 400); return () => clearInterval(t); }
+    if (state === 'installing') { const t = setTimeout(() => window.close(), 1200); return () => clearTimeout(t); }
+  }, [state, load]);
+  const full = (on) => { const d = document; if (on && !d.fullscreenElement) d.documentElement.requestFullscreen?.().catch(() => {}); if (!on && d.fullscreenElement) d.exitFullscreen?.().catch(() => {}); };
+  const session = useSession({ version: info?.version, onDone: (x) => { full(false); setLast(x); setScreen('review'); loadRounds(); } });
+  const begin = (keep) => { full(true); setScreen('train'); session.start(null, keep); };
+  const home = () => { session.stop(); full(false); setScreen('home'); loadRounds(); };
+  const act = (body) => call('/api/host/update', body).then((i) => { setInfo(i); setOops(''); }, (e) => setOops(e.message));
+  const quit = () => { session.stop(); call('/api/host/quit', {}).finally(() => { setEnded(true); window.close(); }); };
+
+  if (state === 'installing') return <div className="off"><Mark /><h1>Updating</h1><p>It opens again by itself in a moment. Your rounds are kept.</p></div>;
+  if (ended || lost && screen === 'home') return <div className="off"><Mark /><h1>{ended ? 'Elite Fight is closed' : 'Elite Fight has stopped'}</h1><p>Open it again from the icon on your desktop.</p></div>;
+  if (!info) return <div className="off"><Mark /><p>Starting…</p></div>;
+  return <>
+    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start(id)} /></div>
+    {screen !== 'train' && <div className="shell">
+      <header className="top"><Mark /><p className="grow">Companion {info.version}</p>
+        {screen === 'review' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
+        <Button look="ondark" icon="update" onClick={() => act({ do: 'check' })}>Check for updates</Button><Button look="ondark" onClick={quit}>Close</Button></header>
+      <UpdateBar u={info.update} version={info.version} act={act} />
+      {oops && <p className="strip" role="alert">{oops}</p>}
+      {screen === 'home' && <Home rounds={rounds} onStart={() => begin()} onFolder={() => call('/api/folder', {}).catch((e) => setOops(e.message))} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      {screen === 'review' && last && <Review key={last.round.id} {...last} onAgain={() => begin(last.coach)} onHome={home} />}
+    </div>}
+  </>;
+}
