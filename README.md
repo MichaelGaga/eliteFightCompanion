@@ -6,7 +6,7 @@ Calls combos out loud, watches your bag work through the webcam, and shows a tic
 
 ![A combo, ticked](docs/tick.png)
 
-Six punches (jab, cross, hooks and uppercuts from both hands) in 31 combos, from singles up to fives. A round is two minutes and hands-free from the first bell to the last. Every round is recorded on your PC, and you can watch any of them back with each call, punch and tick drawn over the video.
+Six punches (jab, cross, hooks and uppercuts from both hands) in 31 combos, from singles up to fives. A round is two minutes and hands-free from the first bell to the last. Every round is recorded on your PC twice, one plain and one with the tracker drawn on, and you can watch any of them back with each call, punch and tick drawn over the video.
 
 It is still proving one thing: can a webcam judge punches well enough that you agree with it 9 times in 10? After a round you can say whether each tick or cross was right.
 

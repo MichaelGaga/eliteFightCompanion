@@ -4,7 +4,7 @@ import taught from '../model/taught.json';
 import { Coach } from '../model/coach.js';
 import { median } from '../model/judge.js';
 import { savePoints, saveRound, saveVideo } from '../model/store.js';
-import { Recorder } from './recorder.js';
+import { Drawn, Recorder } from './recorder.js';
 import { Sound } from './sound.js';
 import { Tracker } from './tracker.js';
 
@@ -48,7 +48,8 @@ export function useSession({ version, onDone }) {
       const at = info?.captureTime ?? now, t = at / 1000, W = v.videoWidth, H = v.videoHeight;
       let body = null; try { body = s.tracker.look(v, at); } catch (e) { console.warn(e); }
       const before = s.coach.step; s.coach.picture(t, body, W, H); const c = s.coach;
-      if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } }
+      if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } if (s.film.rec) try { s.drawn = new Drawn(v, s.sound); } catch (e) { console.warn(e); } }
+      s.drawn?.picture(v, body?.p, c.lead, c.step === 'round' ? c.now : null);
       s.ticks.push(performance.now()); if (s.ticks.length > 40) s.ticks.shift();
       if (c.step === 'round') {
         if (before !== 'round') { s.frames = []; s.shots = []; s.id = Date.now(); s.zero = t; }
@@ -68,9 +69,9 @@ export function useSession({ version, onDone }) {
     const c = s.coach, round = { id: String(s.id), at: s.id, version, set: s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, size: [v.videoWidth, v.videoHeight], tracker: `${s.tracker.size} ${s.tracker.by}`, perSecond: rate(s.ticks), calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
     const shots = s.shots.map((x) => ({ ...x, t: x.t - s.zero })), points = { id: round.id, frames: s.frames };
     await new Promise((r) => setTimeout(r, 1800)); // let "Time" be heard, and the last little picture be packed
-    const film = s.film ? await s.film.stop() : null; shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';
+    const [film, drawn] = await Promise.all([s.film?.stop(), s.drawn?.stop()]); shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';
     try { await saveRound(round); await savePoints(round.id, points); } catch { oops = 'This round could not be saved to disk.'; }
-    if (s.record && !oops) try { round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); await saveRound(round); } catch (e) { delete round.video; oops = 'The round is saved, but its video could not be.'; }
+    if (s.record && !oops) try { round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); if (drawn) round.drawn = await saveVideo(round.id, s.drawn.kind, drawn, true).catch(() => { oops = 'The video is saved, but the one with the tracker on it could not be.'; }); await saveRound(round); } catch (e) { delete round.video; delete round.drawn; oops = 'The round is saved, but its video could not be.'; }
     done.current({ round, shots, points, coach: c, oops });
   }
   return { view, video, start, stop };

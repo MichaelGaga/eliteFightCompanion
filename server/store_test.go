@@ -71,11 +71,16 @@ func TestRounds(t *testing.T) {
 	if code, _ := ask("POST", "/api/rounds/"+id+"/video/exe", "x", true, ""); code != 400 {
 		t.Errorf("a program was taken for a video: %d", code)
 	}
-	ask("POST", "/api/rounds/"+id, `{"id":2,"video":"`+name+`"}`, true, "")
+	_, got = ask("POST", "/api/rounds/"+id+"/video/mp4?drawn", "with lines", true, "")
+	drawn := strings.TrimSuffix(strings.TrimPrefix(got, `{"video":"`), `"}`)
+	if drawn != strings.Replace(name, ".mp4", " with tracker.mp4", 1) {
+		t.Errorf("the drawn one is called %q", drawn)
+	}
+	ask("POST", "/api/rounds/"+id, `{"id":2,"video":"`+name+`","drawn":"`+drawn+`"}`, true, "")
 	if code, got := ask("GET", "/api/rounds/"+id+"/video", "", false, ""); code != 200 || got != "moving pictures" {
 		t.Errorf("playing it: %d %q", code, got)
 	}
-	if s.VideoSize() != 15 {
+	if s.VideoSize() != 25 {
 		t.Errorf("size: %d", s.VideoSize())
 	}
 	ask("POST", "/api/rounds/1799000000001", `{"video":"../rounds/round-1799000000000.json"}`, true, "")

@@ -19,7 +19,7 @@ import (
 
 var errGone = errors.New("That round is not here any more")
 var goodID = regexp.MustCompile(`^[0-9]{12,14}$`) // the moment it started, in thousandths of a second
-var goodVideo = regexp.MustCompile(`^\d{1,2}-[A-Z][a-z]{2}-\d{4} \d{1,2}\.\d{2}\.\d{2}(am|pm)\.(mp4|webm)$`)
+var goodVideo = regexp.MustCompile(`^\d{1,2}-[A-Z][a-z]{2}-\d{4} \d{1,2}\.\d{2}\.\d{2}(am|pm)( with tracker)?\.(mp4|webm)$`)
 
 type Store struct {
 	mu     sync.Mutex
@@ -56,8 +56,9 @@ func (s *Store) Save(id, end string, raw []byte) error {
 	return os.Rename(path+".new", path)
 }
 
-// SaveVideo keeps the recording of a round as it streams in, and answers with the name it was given.
-func (s *Store) SaveVideo(id, kind string, from io.Reader) (string, error) {
+// SaveVideo keeps a recording of a round as it streams in, and answers with the name it was given.
+// drawn: the version with the tracker drawn on. It sits right next to the plain one.
+func (s *Store) SaveVideo(id, kind string, drawn bool, from io.Reader) (string, error) {
 	ms, err := strconv.ParseInt(id, 10, 64)
 	if err != nil || !goodID.MatchString(id) || kind != "mp4" && kind != "webm" {
 		return "", errors.New("That is not a round")
@@ -65,7 +66,11 @@ func (s *Store) SaveVideo(id, kind string, from io.Reader) (string, error) {
 	if err := os.MkdirAll(s.videos, 0o755); err != nil {
 		return "", err
 	}
-	name := time.UnixMilli(ms).Format("2-Jan-2006 3.04.05pm") + "." + kind
+	name := time.UnixMilli(ms).Format("2-Jan-2006 3.04.05pm")
+	if drawn {
+		name += " with tracker"
+	}
+	name += "." + kind
 	path := filepath.Join(s.videos, name)
 	f, err := os.Create(path + ".new")
 	if err != nil {
@@ -85,18 +90,25 @@ func (s *Store) SaveVideo(id, kind string, from io.Reader) (string, error) {
 	return name, nil
 }
 
-// Video finds the recording that a round's summary names. Only a plain name in the videos folder will do.
-func (s *Store) Video(id string) (string, error) {
+// Video finds a recording that a round's summary names, the plain one or the drawn one. Only a bare name in the videos folder will do.
+func (s *Store) Video(id string, drawn bool) (string, error) {
 	path, err := s.path(id, ".json")
 	if err != nil {
 		return "", err
 	}
 	raw, err := os.ReadFile(path)
-	var in struct{ Video string }
-	if err != nil || json.Unmarshal(raw, &in) != nil || !goodVideo.MatchString(in.Video) {
+	var in struct{ Video, Drawn string }
+	if err != nil || json.Unmarshal(raw, &in) != nil {
 		return "", errGone
 	}
-	path = filepath.Join(s.videos, in.Video)
+	name := in.Video
+	if drawn {
+		name = in.Drawn
+	}
+	if !goodVideo.MatchString(name) {
+		return "", errGone
+	}
+	path = filepath.Join(s.videos, name)
 	if _, err := os.Stat(path); err != nil {
 		return "", errGone
 	}
@@ -114,15 +126,17 @@ func (s *Store) VideoSize() (total int64) {
 	return total
 }
 
-// Remove deletes a round with its body points and its recording.
+// Remove deletes a round with its body points and its recordings.
 func (s *Store) Remove(id string) error {
 	path, err := s.path(id, ".json")
 	if err != nil {
 		return err
 	}
-	if video, err := s.Video(id); err == nil {
-		if err := os.Remove(video); err != nil { // open in a player, most likely: keep the round, so nothing is left behind unseen
-			return errors.New("The video is open in another app. Close it, then try again")
+	for _, drawn := range []bool{true, false} {
+		if video, err := s.Video(id, drawn); err == nil {
+			if err := os.Remove(video); err != nil { // open in a player, most likely: keep the round, so nothing is left behind unseen
+				return errors.New("The video is open in another app. Close it, then try again")
+			}
 		}
 	}
 	s.mu.Lock()
