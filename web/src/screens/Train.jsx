@@ -28,7 +28,7 @@ function Big({ v }) {
 }
 
 // What holds it back: a camera in the dark takes fewer pictures, and other programs take power away from the tracker.
-const slow = ({ perSecond: n, camera }) => (n >= 22 ? '' : camera && camera < 24 && n > camera * 0.8 ? '. Your camera is slow in this light: turn more lights on' : '. That is slow: close other apps and plug the PC in');
+const slow = ({ perSecond: n, camera }) => (n >= 22 ? '' : camera && camera < 24 && n > camera * 0.8 ? ', the camera needs more light' : ', close other apps');
 
 export function Train({ session, onStop, onCamera, onRetry }) {
   const { view: v, video, lines } = session, [W, H] = v.size || [1280, 720], live = v.step === 'round', c = v.call;
