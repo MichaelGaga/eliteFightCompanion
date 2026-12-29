@@ -1,6 +1,7 @@
 // A small copy of a picture, in colour and in grey, for the parts that look at pixels: the bag and the gloves.
 import { SMALL } from '../model/bag.js';
-export const smallFor = (W, H) => Object.assign(document.createElement('canvas'), { width: SMALL, height: Math.round((SMALL * H) / W) }).getContext('2d', { willReadFrequently: true, alpha: false });
+export const blank = (width, height) => new OffscreenCanvas(width, height); // works inside a worker too
+export const smallFor = (W, H) => blank(SMALL, Math.round((SMALL * H) / W)).getContext('2d', { willReadFrequently: true, alpha: false });
 function greyOf(rgba, width, height) {
   const data = new Uint8Array(width * height); for (let i = 0, j = 0; i < data.length; i++, j += 4) data[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
   return { data, rgba, width, height };
@@ -17,7 +18,7 @@ export class Shrinker {
     if (!this.gl) this.here = smallFor(W, H);
   }
   setUp() {
-    const { width, height } = this.size, g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('webgl2', { alpha: false, antialias: false, depth: false }); if (!g) return;
+    const { width, height } = this.size, g = blank(1, 1).getContext('webgl2', { alpha: false, antialias: false, depth: false }); if (!g) return;
     const program = g.createProgram(); DRAW.forEach((code, i) => { const s = g.createShader(i ? g.FRAGMENT_SHADER : g.VERTEX_SHADER); g.shaderSource(s, code); g.compileShader(s); g.attachShader(program, s); }); g.linkProgram(program); if (!g.getProgramParameter(program, g.LINK_STATUS)) throw new Error(g.getProgramInfoLog(program) || 'no program');
     this.pic = g.createTexture(); g.bindTexture(g.TEXTURE_2D, this.pic); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE);
     const out = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, out); g.renderbufferStorage(g.RENDERBUFFER, g.RGBA8, width, height); g.bindFramebuffer(g.FRAMEBUFFER, g.createFramebuffer()); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, out); if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) throw new Error('no small picture');

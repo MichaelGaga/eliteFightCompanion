@@ -1,5 +1,14 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.11.0, made for fast hands:
+
+- **More pictures a second.** It now asks your camera for 60 pictures a second instead of 30. A camera that can't do 60 stays at what it has.
+- **The tracker has its own lane.** It used to share one with the screen, the voice and the clock. Now each runs by itself, and two trackers take turns when one can't keep up. It tests your PC at the start and picks what is really quicker.
+- **The lines stick to your hands.** Every picture is shown with the lines that were found in it, so they no longer trail behind a fast punch. On a slow PC you still get the live camera, with the lines on top.
+- **It uses your fast graphics chip.** On a laptop with two, the app's window used to get the slow one.
+- **It tells you what is slow.** If the camera is starved of light it says to turn more lights on. If the PC is busy it says to close other apps.
+- The corner of the tracker video now also says how late the picture was shown, and what the tracker ran on.
+
 New in 0.10.0, from a real round where 8 of 10 crosses were wrong:
 
 - **Pick your coach: a man or a woman.** The choice is on the home screen, and pressing one lets you hear it. Both voices are new and say the calls slower and crisper, tuned for laptop speakers in a noisy room. While the app is built, a listening program checks that every line can be made out.

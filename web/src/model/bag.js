@@ -2,7 +2,7 @@
 // That says WHEN a punch landed. WHICH hand it was comes from the tracker: the glove that was reaching for the bag at that moment.
 // Works on a small grey picture, so it costs next to nothing. Plain numbers only, no camera or screen in here.
 export const SMALL = 480; // the width of the small picture
-const CELL = 8, WAIT = 2.5; // the search grid in small pixels, and the seconds of pictures it wants before it looks for a bag
+const CELL = 8, WAIT = 2.5, STEP = 0.024; // the search grid in small pixels, and the seconds of pictures it wants before it looks for a bag, and the least time between two
 export const HIT = { gain: 0.34, light: 0.13, soon: 0.65, reach: 0.55, turn: 2, apart: 0.16, judge: 0.5, even: 0.2, agree: 0.3, rock: 0.12, jolt: 0.35, touch: 0.15, hard: 0.5, faint: 0.07, big: 0.75, wide: 0.72 }; // lengths are in torsos, times in seconds
 const mid = (list) => { const s = [...list].sort((a, b) => a - b); return s[s.length >> 1]; };
 
@@ -23,9 +23,10 @@ export class Bag {
       this.arms.push({ t, L: p[15][0] * this.side, R: p[16][0] * this.side, turn: (p[11][0] - p[12][0]) * this.side }); while (this.arms[0].t < t - 8) this.arms.shift();
     }
     if (!grey) return []; // this picture came without its small copy: his arms were all there was to see
+    if (this.was && t - this.at1 < STEP) return []; // a faster camera: the bag is still looked at 30 times a second, while his hands get every picture
     const out = [];
     if (this.was && this.torso) this.search(t, grey, w, h); if (this.box && this.was) out.push(...this.follow(t, grey, w));
-    this.was = grey; this.t0 ??= t; return out;
+    this.was = grey; this.at1 = t; this.t0 ??= t; return out;
   }
 
   // Which patch in front of him keeps on moving when neither glove is near it? Keeps asking all round, so a bag that creeps along is still found.

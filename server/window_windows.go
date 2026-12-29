@@ -27,7 +27,8 @@ func openWindow(url, folder string) (<-chan struct{}, error) {
 		}
 		cmd := exec.Command(exe, "--app="+url, "--user-data-dir="+filepath.Join(folder, "window"), "--window-size=1240,860", "--autoplay-policy=no-user-gesture-required",
 			"--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--disable-sync", "--disable-extensions",
-			"--disable-features=msSleepingTabs,msEdgeSidebarV2,Translate")
+			"--disable-features=msSleepingTabs,msEdgeSidebarV2,Translate",
+			"--force_high_performance_gpu") // on a laptop with two graphics chips, Edge would pick the slow one
 		if cmd.Start() != nil {
 			continue
 		}

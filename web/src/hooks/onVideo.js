@@ -7,7 +7,7 @@ import { overlay } from '../ui/overlay.js';
 import { shrink, smallFor } from './small.js';
 import { Tracker } from './tracker.js';
 
-const speed = (r) => `Tracked ${r.perSecond} pictures a second${r.camera ? ` of ${r.camera}` : ''}${r.took ? `, ${r.took.track} ms each` : ''}`;
+const speed = (r) => `Tracked ${r.perSecond} pictures a second${r.camera ? ` of ${r.camera}` : ''}${r.took ? `, ${r.took.track} ms each${r.took.late ? `, shown ${r.took.late} ms later` : ''}` : ''}, ${r.tracker}`;
 const BIGGEST = 1920, STOPPED = 'stopped';
 const cannot = 'This PC can’t open that kind of video. An MP4 works best. On an iPhone, set Camera > Formats to Most Compatible before you film.';
 

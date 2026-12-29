@@ -14,7 +14,7 @@ You can also pick any video you already have, and get a copy with the tracker dr
 
 ## How it works
 
-- **Tracker.** Google's MediaPipe finds 33 points on your body in every webcam picture, on your PC.
+- **Tracker.** Google's MediaPipe finds 33 points on your body in every webcam picture, on your PC. It runs in a worker of its own (`web/src/hooks/eye.js`), or two that take turns when a test at the start shows that is quicker (`eyes.js`). The newest picture always goes next, so it never falls behind.
 - **Judge.** A small model (`web/src/model/taught.json`) looks at 0.4 seconds of those points and says how much it looks like a punch from each hand. `web/src/model/judge.js` turns that into punches, and punches into a tick or a cross.
 - **Bag.** `web/src/model/bag.js` finds the bag by its movement and watches for the jolt of a hit. That says when a punch landed. The glove nearest the bag, the shoulders and the judge say which hand it was. With a bag that never moves, the judge works alone, and then a lead hand that paws at the bag to find the distance is not held against you.
 - **Ear.** `web/public/ear.js` measures loudness 200 times a second, and `web/src/model/ear.js` picks out thuds, ignoring the app's own voice and bell. It gets no say until the thuds line up with punches the camera is sure of.

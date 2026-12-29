@@ -1,5 +1,5 @@
 // Plays a whole round against the recorded boxer in a real browser, then checks what landed on disk.
-// Usage: node full-run.mjs <address> <data folder> <folder for pictures> [seconds] [mirror]      BROWSER=path to use another browser than Edge. BAG=still for a bag that never moves. EARS=off for no microphone
+// Usage: node full-run.mjs <address> <data folder> <folder for pictures> [seconds] [mirror]      BROWSER=path to use another browser than Edge. BAG=still for a bag that never moves. EARS=off for no microphone. SPEED=1.5 for faster hands and a faster camera
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 const [url, data, out, seconds = '40', mirror] = process.argv.slice(2), here = process.env.TESTS || path.dirname(fileURLToPath(import.meta.url)); fs.mkdirSync(out, { recursive: true });
@@ -14,7 +14,7 @@ page.on('request', (r) => { const u = r.url(); if (!u.startsWith(away) && !/^(bl
 await page.route('**/test-boxer/*', (r) => r.fulfill({ body: fs.readFileSync(path.join(here, 'boxer', path.basename(r.request().url()))) }));
 let films = {}; await page.route('**/test-film/*', (r) => r.fulfill({ body: fs.readFileSync(films[path.basename(r.request().url())]), contentType: 'video/mp4' }));
 await page.addInitScript({ path: path.join(here, 'boxer.js') }); if (mirror) await page.addInitScript(() => { window.boxer.mirror = true; });
-const still = process.env.BAG === 'still'; if (still) await page.addInitScript(() => { window.boxer.still = true; }); if (process.env.EARS === 'off') await page.addInitScript(() => { window.boxer.deaf = true; });
+const still = process.env.BAG === 'still'; if (still) await page.addInitScript(() => { window.boxer.still = true; }); if (process.env.SPEED) await page.addInitScript((n) => { window.boxer.speed = n; }, Number(process.env.SPEED)); if (process.env.EARS === 'off') await page.addInitScript(() => { window.boxer.deaf = true; });
 const snap = (n) => page.screenshot({ path: path.join(out, `${mirror ? 'southpaw-' : ''}${n}.png`) }), see = (t, ms = 30000) => page.getByText(t, { exact: false }).first().waitFor({ timeout: ms });
 const fits = async (name) => { const said = await page.evaluate(() => { const out = [], r = document.scrollingElement; if (r.scrollWidth > innerWidth + 1) out.push('slides sideways'); for (const e of document.querySelectorAll('button, h1, h2, .checkRow, .fig')) { if (!e.offsetParent) continue; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2) out.push(e.textContent.slice(0, 30)); } return out; }); ok(`${name}: everything fits`, !said.length, said.join(' | ')); };
 try {

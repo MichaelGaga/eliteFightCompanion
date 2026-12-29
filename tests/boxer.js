@@ -1,10 +1,11 @@
 // A stand-in for the webcam: a recorded boxer (CMU motion data, free to use) who hears the app's voice and answers it.
+// speed: 2 throws twice as fast, in front of a camera at 60.
 // Now and then he gets it wrong on purpose, so the test can see whether crosses land as well as ticks.
-window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, still: false, deaf: false, log: [], hits: [] };
+window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, still: false, deaf: false, speed: 1, log: [], hits: [] };
 (() => {
   const B = window.boxer, wait = (ms) => new Promise((r) => setTimeout(r, ms)), W = 640, H = 480; let I, blob, pen, busy = false, n = 0, armsUp = false;
   const load = async () => { I = await (await fetch('/test-boxer/boxer.json')).json(); blob = await (await fetch('/test-boxer/boxer.bin')).blob(); I.stretch = I.up.slice(-6); I.bend = I.idle; }; // arms up in the air is a stretch too
-  const clip = async (name, more) => { B.clip = name; B.from = performance.now(); await wait((I[name].length * 1000) / 30); if (!more && B.clip === name && name !== 'up') { B.clip = 'idle'; B.from = performance.now(); } };
+  const clip = async (name, more) => { B.clip = name; B.from = performance.now(); await wait((I[name].length * 1000) / 30 / B.speed); if (!more && B.clip === name && name !== 'up') { B.clip = 'idle'; B.from = performance.now(); } };
   const pick = (list) => list[n++ % list.length], JAB = ['jab1', 'jab2', 'jab3'], CROSS = ['cross1', 'cross2', 'cross3', 'cross4'];
   // His bag swings when he hits it, unless this run is about a bag that never moves. A plain black one, hung from the top.
   const bag = { x: 0, v: 0, t: 0, hit: null };
@@ -15,7 +16,7 @@ window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, st
   }
   async function draw() {
     if (busy) return; busy = true;
-    const list = I[B.clip], k = Math.floor(((performance.now() - B.from) * 30) / 1000), at = list[/idle|stretch|bend/.test(B.clip) ? k % list.length : Math.min(k, list.length - 1)];
+    const list = I[B.clip], k = Math.floor(((performance.now() - B.from) * 30 * B.speed) / 1000), at = list[/idle|stretch|bend/.test(B.clip) ? k % list.length : Math.min(k, list.length - 1)];
     const pic = await createImageBitmap(blob.slice(at[0], at[0] + at[1])); pen.save(); if (B.mirror) { pen.translate(W, 0); pen.scale(-1, 1); }
     if (B.away) { pen.fillStyle = '#a8b0b6'; pen.fillRect(0, 0, W, H); } else { pen.drawImage(pic, 0, 0, W, H); swing(pic, k, list); } pen.restore(); pic.close(); busy = false;
   }
@@ -47,7 +48,7 @@ window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, st
   }
   navigator.mediaDevices.getUserMedia = async (want) => {
     if (want?.audio) return room();
-    await load(); const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); pen = c.getContext('2d'); await draw(); setInterval(draw, 33); return c.captureStream(30);
+    await load(); const c = Object.assign(document.createElement('canvas'), { width: W, height: H }); pen = c.getContext('2d'); await draw(); setInterval(draw, 33 / B.speed); return c.captureStream(Math.round(30 * B.speed));
   };
   navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'videoinput', deviceId: 'boxer', label: 'Recorded boxer' }];
 })();
