@@ -19,7 +19,22 @@ const still = process.env.BAG === 'still'; if (still) await page.addInitScript((
 const snap = (n) => page.screenshot({ path: path.join(out, `${mirror ? 'southpaw-' : ''}${n}.png`) }), see = (t, ms = 30000) => page.getByText(t, { exact: false }).first().waitFor({ timeout: ms });
 const fits = async (name) => { const said = await page.evaluate(() => { const out = [], r = document.scrollingElement; if (r.scrollWidth > innerWidth + 1) out.push('slides sideways'); for (const e of document.querySelectorAll('button, h1, h2, .checkRow, .fig')) { if (!e.offsetParent) continue; const b = e.getBoundingClientRect(); if (b.left < -1 || b.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2) out.push(e.textContent.slice(0, 30)); } return out; }); ok(`${name}: everything fits`, !said.length, said.join(' | ')); };
 try {
-  await page.goto(`${url}?seconds=${seconds}`); await see('What should I call?'); await snap('1-home'); await fits('home');
+  await page.goto(`${url}?seconds=${seconds}`); await see('What are we training?'); await snap('1-home'); await fits('home');
+  const nav = page.locator('nav.tabs');
+  const guard = page.getByRole('switch',{name:'Hands Up'});
+  await guard.click();
+  ok('Hands Up is opt-in',await guard.getAttribute('aria-checked')==='true');
+  await guard.click();
+  await nav.getByText('My combos').click();
+  for (const key of ['Jab','Cross','Lead hook']) await page.locator('.pad button').filter({hasText:key}).first().click();
+  await page.getByRole('button',{name:'Add to round'}).click();
+  ok('builder keeps punch order',await page.locator('.rotation .sequence').first().textContent()==='123');
+  await snap('1b-combos'); await fits('builder');
+  await page.getByRole('button',{name:'Remove combo 1',exact:true}).click();
+  await nav.getByText('Calibration').click(); await see('Camera and stance'); await snap('1c-profile'); await fits('profile');
+  await nav.getByText('My rounds').click(); await see('Your rounds');
+  await nav.getByText('Train',{exact:true}).click();
+  await page.getByRole('radio',{name:'Full mix'}).click();
   const spoke = page.waitForResponse((r) => r.url().endsWith('/say/woman/jab-cross.wav') && r.ok()); await page.getByRole('radio', { name: 'Woman' }).click(); await spoke; if (!mirror) await page.getByRole('radio', { name: 'Man', exact: true }).click(); ok('a man or a woman, and each can be heard first', await page.getByRole('radio', { name: mirror ? 'Woman' : 'Man', exact: true }).getAttribute('aria-checked') === 'true');
   if (process.env.SET) await page.getByRole('radio', { name: process.env.SET, exact: true }).click(); ok('recording is on', await page.getByRole('switch', { name: 'Record' }).getAttribute('aria-checked') === 'true');
   await page.getByRole('button', { name: 'Start the round' }).click();

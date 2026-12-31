@@ -112,7 +112,8 @@ export function useSession({ version, onDone }) {
         if (!s.film?.rec && t - lastShot > 0.062) { // little pictures for the replay, when there is no video to play
           lastShot = t; s.pen.drawImage(picture, 0, 0, s.small.width, s.small.height); const shot = { t, p: seen?.map((q) => [q[0] / W, q[1] / H, q[2]]) }; s.shots.push(shot); s.small.toBlob((b) => { shot.pic = b; }, 'image/jpeg', 0.7); }
       }
-      if (now - shown > 60 || c.step !== before) { shown = now; patch({ waiting:c.waiting, quality:s.quality, step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, chin: chinLine(c), form: formScore(c.calls), filming: !!s.film?.rec, bag: box, hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), fps: filmed(s) }); }
+      if (now - shown > 60 || c.step !== before) { shown = now; patch({ waiting:c.waiting, hands:c.guard.hands, handsUp:c.handsUp, seconds:c.seconds,
+        nextCombo:c.line?.custom ? c.line.custom[c.line.index % c.line.custom.length] : null, quality:s.quality, step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, chin: chinLine(c), form: formScore(c.calls), filming: !!s.film?.rec, bag: box, hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), fps: filmed(s) }); }
       if (c.step === 'done') { s.ending = true; finish(s, v); }
       return seen;
     };

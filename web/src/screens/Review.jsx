@@ -1,6 +1,6 @@
 // After the round: watch each call again and say whether the camera was right. That is the whole point of this first test.
 import { useEffect, useState } from 'react';
-import { formScore, formText, nameOf, score, whyText } from '../model/calls.js';
+import { clock, formScore, formText, nameOf, score, whyText } from '../model/calls.js';
 import { changeRound } from '../model/store.js';
 import { Body } from '../ui/Body.jsx';
 import { Film } from '../ui/Film.jsx';
@@ -26,18 +26,27 @@ export function Review({ round, shots, points, oops, whole: opened, drawing, mad
   const rest = () => save(Object.fromEntries(calls.map((x) => [x.n, checked[x.n] ?? true])));
   const rate = s.checked ? s.agreed / s.checked : 0, pass = !left && rate >= 0.9;
   if (!calls.length) return <main className="home"><Card><h1>No calls in that round</h1><p className="note">{round.handsUp ? 'The coach needs to see both gloves beside your face before calling a combo.' : 'It could not see you long enough to call anything.'}</p><div className="row"><Button onClick={onAgain}>Go again</Button><Button look="line" onClick={onHome}>Home</Button></div></Card></main>;
+  const percent = Math.round(100*s.ticks/s.all);
+  const jump = i=>{setAt(i);setWhole(false);};
   return <main className="review">
+    <div className="heading reviewHeading"><b className="eyebrow">My rounds · {new Date(round.at).toLocaleDateString()}</b><h1>Round review</h1></div>
     <section className="card">
       <div className="row"><h1 className="grow">{c.n}. {nameOf(c.call)}</h1><span className={`badge ${c.ok ? 'yes' : 'no'}`}><Icon name={c.ok ? 'check' : 'cross'} />{whyText(c)}</span></div>
       <div className="row above">{round.video && <div className="sets light" role="radiogroup" aria-label="What to play"><button type="button" role="radio" aria-checked={!whole} className={whole ? '' : 'on'} onClick={() => setWhole(false)}>This call</button><button type="button" role="radio" aria-checked={whole} className={whole ? 'on' : ''} onClick={() => setWhole(true)}>The whole round</button></div>}<Tags of={formText(c.form)} /></div>
       {whole ? <Film round={round} frames={points?.frames} onCall={(n) => setAt(calls.findIndex((x) => x.n === n))} /> : shots ? <Replay call={c} shots={shots} lead={round.lead} size={round.size} chin={round.chin} /> : <Film round={round} frames={points?.frames} clip={clipOf(c)} />}
+      <div className="timeline">{calls.map((x,i)=><button key={i} aria-label={'Review call '+x.n} title={nameOf(x.call)} className={(x.ok?'hit':'miss')+(at===i?' current':'')} onClick={()=>jump(i)}/>)}</div>
       <h2 className="center">Was the {c.ok ? 'tick' : 'cross'} right?</h2>
       <div className="row two"><Button className="large" icon="check" look={checked[c.n] === true ? 'dark' : 'main'} onClick={() => answer(true)}>Yes, it was right</Button><Button className="large" icon="cross" look={checked[c.n] === false ? 'dark' : 'line'} onClick={() => answer(false)}>No, it was wrong</Button></div>
     </section>
     <div className="col">
       <Card>
+        <div className="row scoreSummary"><div className="scoreRing" style={{'--score':percent+'%'}}><strong>{percent}%</strong></div>
+          <div><h2>{s.ticks} of {s.all}</h2><p>Combos passed</p></div></div>
+        {s.ticks<s.all && <div className="missed"><b className="eyebrow">Review missed calls</b>
+          {calls.map((x,i)=>x.ok?null:<button key={x.n} onClick={()=>jump(i)}>
+            <small>{clock(x.at)}</small><span className="grow">{nameOf(x.call)}</span><em>{whyText(x)}</em></button>)}</div>}
         <div className="figures"><div className="fig"><b>{s.ticks}<i> of {s.all}</i></b><span>ticks this round</span></div><div className="fig"><b>{s.agreed}<i> of {s.checked}</i></b><span>you agreed with</span></div>{f.chin.all > 0 && <div className="fig"><b>{f.chin.right}<i> of {f.chin.all}</i></b><span>chin down</span></div>}{f.guard.all > 0 && <div className="fig"><b>{f.guard.right}<i> of {f.guard.all}</i></b><span>guard up</span></div>}</div>
-        <Bar value={(100 * s.checked) / s.all} color="#00C896" />
+        <Bar value={(100 * s.checked) / s.all} color="#bbf854" />
         <p className={left ? 'note' : pass ? 'leaf' : 'bold'}>{left ? `${left} still to check. It passes if you agree with 9 in 10.` : pass ? `It passed. You agreed with ${Math.round(100 * rate)}%.` : `Not there yet. You agreed with ${Math.round(100 * rate)}%, and it needs 90%.`}</p>
         {left > 0 && s.checked > 0 && <Button look="line" onClick={rest}>The other {left} are right</Button>}
         {drawing !== null && <p className="small">Making the video with the tracker on it: {drawing}%</p>}{made && round.video && <p className="small">Both videos are in your videos folder.</p>}
