@@ -1,9 +1,12 @@
 // What can be called, and in which order. The words and combos themselves are in combos.json, which the voice is recorded from too.
 import words from './combos.json' with { type: 'json' };
-export const PUNCH = words.punches, SETS = words.sets;
+export const PUNCH = words.punches, SETS = { ...words.sets, custom: { name: 'My combos', note: 'Add up to five punches per combo. The coach repeats your list in order.', from: [] } };
+export const validCombo = c => typeof c === 'string' && split(c).length <= 5 && split(c).every(k => Object.hasOwn(PUNCH, k));
 export const split = (combo) => combo.split(' ');
 export const combosIn = (set) => (SETS[set] || SETS.mix).from.flatMap((part) => words.combos[part]);
-export const nameOf = (combo) => split(combo).map((k, i) => (i ? PUNCH[k].name.toLowerCase() : PUNCH[k].name)).join(', ');
+export const punchLabel = k => `${PUNCH[k].number} · ${PUNCH[k].name}`;
+export const numbersOf = combo => split(combo).map(k => PUNCH[k].number).join('‑');
+export const nameOf = (combo) => numbersOf(combo) + ' · ' + split(combo).map((k, i) => (i ? PUNCH[k].name.toLowerCase() : PUNCH[k].name)).join(', ');
 // lead and rear become left and right once he has shown his stance
 export const handsOf = (combo, lead) => split(combo).map((k) => (PUNCH[k].hand === 'lead' ? lead : lead === 'L' ? 'R' : 'L'));
 export const whyText = (c) => {
@@ -30,8 +33,13 @@ export const sizeText = (bytes) => (bytes > 1e9 ? `${(bytes / 1e9).toFixed(1)} G
 
 // Picks the next combo. Short ones first, longer as the round goes on, every one gets a turn, and never the same twice running.
 export class Order {
-  constructor(set, random = Math.random) { this.all = combosIn(set); this.random = random; this.used = {}; this.last = null; this.short = Math.min(...this.all.map((c) => split(c).length)); }
+  constructor(set, random = Math.random) { if (Array.isArray(set)) {
+      if (!set.length || !set.every(validCombo)) throw new Error('Add a combo first');
+      this.custom = [...set]; this.index = 0; return;
+    }
+    this.all = combosIn(set); this.random = random; this.used = {}; this.last = null; this.short = Math.min(...this.all.map((c) => split(c).length)); }
   next(done) { // done: how far through the round, 0 to 1
+    if (this.custom) return this.custom[this.index++ % this.custom.length];
     const most = Math.max(this.short, done < 0.25 ? 2 : done < 0.55 ? 3 : 5), least = done < 0.55 ? 1 : 2;
     let from = this.all.filter((c) => split(c).length <= most && split(c).length >= least && c !== this.last); if (!from.length) from = this.all.filter((c) => c !== this.last);
     const few = Math.min(...from.map((c) => this.used[c] || 0)); from = from.filter((c) => (this.used[c] || 0) === few);

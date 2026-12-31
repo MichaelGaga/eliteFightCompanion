@@ -1,5 +1,10 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.12.0
+
+- **My combos.** Choose up to five punches in order, then press **Add to round**. One combo repeats until the bell. Add more and the coach cycles through your list in order. Your list is saved on this device.
+- **Punch numbers.** The screen shows 1 for jab, 2 for cross, 3 and 4 for lead and rear hooks, and 5 and 6 for lead and rear uppercuts. Both coaches call the punch names aloud.
+
 New in 0.11.0, made for fast hands:
 
 - **More pictures a second.** It now asks your camera for 60 pictures a second instead of 30. A camera that can't do 60 stays at what it has.

@@ -10,6 +10,7 @@ import numpy as np
 
 WORDS = json.loads((Path(__file__).parent.parent / "web/src/model/combos.json").read_text())
 CALLS = {c.replace(" ", "-"): ", ".join(WORDS["punches"][k]["name"].lower() for k in c.split()).capitalize() + "!" for part in WORDS["combos"].values() for c in part}
+CALLS.update({k: punch["name"] + "!" for k, punch in WORDS["punches"].items()})
 LINES = {
     **CALLS,
     "back": "Step back, so I can see you from head to feet.", "closer": "Come a bit closer.",
