@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Calibration,readProfile,forget } from '../web/src/model/profile.js';
+import { Steady } from '../web/src/model/steady.js';
+import { PUNCH } from '../web/src/model/calls.js';
+import { schedule } from '../web/src/hooks/sync.js';
+
+function stance() {
+  const p=Array.from({length:33},()=>[200,100,1]);
+  for (const i of [0,1]) {
+    const x=180+40*i;
+    p[11+i]=[x,100,1]; p[23+i]=[x,200,1];
+    p[13+i]=[x+50*(2*i-1),100,1]; p[15+i]=[x+100*(2*i-1),100,1];
+  }
+  return p;
+}
+test('calibration requires visibility, measures both tempos, saves by angle',()=>{
+  const store=new Map();
+  globalThis.localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)};
+  for (const angle of ['front','side','diagonal']) {
+    const a=new Calibration(angle,'R','camera',()=>{}),p=stance();
+    p[15][2]=0;
+    for(let t=0;t<30;t+=.1) a.add(t,{p});
+    assert.equal(a.step,-2); assert.equal(a.save(),false);
+    p[15][2]=1;
+    for(let t=30;t<31.2;t+=.05) a.add(t,{p});
+    assert.equal(a.step,-1);
+    p[15]=[180,85,1];p[16]=[220,85,1];
+    for(let t=33;t<34.3;t+=.05) a.add(t,{p});
+    assert.equal(a.step,0);
+    let t=36;
+    for(const punch of Object.values(PUNCH)) for(const duration of [.6,.25]){
+      const i=punch.hand==='lead'?16:15;
+      a.add(t,{p});p[i][0]+=60;a.add(t+.1,{p});a.add(t+.1+duration/2,{p});p[i][0]-=60;a.add(t+.1+duration,{p});t+=3;
+    }
+    assert.ok(a.save());assert.equal(readProfile(angle).lead,'R');
+  }
+  forget('side');assert.equal(readProfile('side'),null);assert.ok(readProfile('front'));
+});
+test('a weak single-frame jump is damped, a fast clear strike is preserved',()=>{
+  const p=stance(),filter=new Steady();filter.apply(0,p,p);
+  const q=stance(); q[15]=[210,100,.1];
+  assert.ok(filter.apply(.033,q,q)[15][0]<100);
+  q[15]=[235,100,1];assert.equal(filter.apply(.066,q,q)[15][0],235);
+});
+test('late calls use elapsed recording time independent of the live audio clock',()=>{
+  const starts=[];
+  const ctx={currentTime:0,createBufferSource:()=>({connect(){},stop(){},start(t){starts.push(t);}})};
+  schedule(ctx,{jab:{duration:.3}},[10,130].map(at=>({kind:'say',line:'jab',at})),9);
+  assert.deepEqual(starts,[1,121]);
+});

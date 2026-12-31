@@ -69,3 +69,7 @@ body { min-height: 100vh; } [hidden] { display: none !important; }
 .builder strong { flex: 1 1 240px; }
 .builder button { min-height: 44px; font-size: 16px; padding: 0 16px; }
 .hero button:disabled { opacity: .48; cursor: not-allowed; }
+.fighter summary { cursor:pointer; font-weight:700; font-size:18px; padding:6px 0; }
+.fighter .sets, .fighter p { margin-top:14px; }
+.quality { display:flex; gap:12px 20px; flex-wrap:wrap; align-items:center; padding:10px 20px; color:#fff; background:#222b33; }
+.quality button { border:0; border-radius:20px; padding:9px 14px; }
