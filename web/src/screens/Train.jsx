@@ -36,7 +36,7 @@ function Big({ v }) {
   const keys = split(c.call);
   return <><b className="eyebrow">Combo {c.n}</b>
     <Sequence punches={keys} hits={c.hits}/>
-    <h1 className={`callName n${keys.length}`}>{keys.map((k,i)=><span className={c.hits[i]?'landed':''} key={i}>{PUNCH[k].name} </span>)}</h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div>
+    <h1 className={`callName n${keys.length}`}>{keys.map((k,i)=><span className={c.hits[i]?'landed':c.done?'miss':''} key={i}>{PUNCH[k].name} </span>)}</h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div>
     {v.nextCombo && <div className="row upcoming"><b className="eyebrow">Next</b><Sequence punches={split(v.nextCombo)}/></div>}</>;
 }
 
