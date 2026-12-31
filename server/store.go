@@ -171,7 +171,13 @@ func (s *Store) Remove(id string) error {
 	}
 	for _, drawn := range []bool{true, false} {
 		if video, err := s.Video(id, drawn); err == nil {
-			if err := os.Remove(video); err != nil { // open in a player, most likely: keep the round, so nothing is left behind unseen
+			// A just-closed replay may still be finishing its last range request.
+			err = os.Remove(video)
+			for i := 0; err != nil && i < 8; i++ {
+				time.Sleep(75 * time.Millisecond)
+				err = os.Remove(video)
+			}
+			if err != nil {
 				return errors.New("The video is open in another app. Close it, then try again")
 			}
 		}
