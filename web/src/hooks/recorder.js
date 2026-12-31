@@ -6,7 +6,7 @@ export class Recorder {
     const [type, kind] = KINDS.find(([t]) => MediaRecorder.isTypeSupported(t)) || []; if (!type) throw new Error('This browser cannot record');
     this.sound=sound;
     this.from=performance.now()/1000;
-    sound.events=[{at:this.from,kind:'say',line:'ready'}];
+    sound.events=[{at:sound.capture ?? this.from,kind:'say',line:'ready'}];
     this.kind = kind; this.parts = []; this.rec = new MediaRecorder(new MediaStream([...stream.getVideoTracks(), ...sound.track()]), { mimeType: type, videoBitsPerSecond: (stream.getVideoTracks()[0]?.getSettings().frameRate || 30) > 40 ? 5e6 : 3e6 });
     this.rec.ondataavailable = (e) => { if (e.data.size) this.parts.push(e.data); }; this.rec.start(1000);
   }

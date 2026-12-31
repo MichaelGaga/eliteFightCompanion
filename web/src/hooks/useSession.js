@@ -97,8 +97,10 @@ export function useSession({ version, onDone }) {
             progress:a.step,quality:s.quality,perSecond:rate(s.ticks),fps:filmed(s)});
         }
         return seen;
-      } // what gets drawn: hands where the gloves are
+      }
       if (s.ending) return seen; // the last bell is still ringing
+      // The round and replay use capture time, including when inference finishes late.
+      s.sound.capture=t;
       const before = s.coach.step; s.coach.picture(t, body, W, H, small, seen); const c = s.coach;
       if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } }
       const box = boxed(c.watcher, s.eyes.size);

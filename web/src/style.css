@@ -69,6 +69,9 @@ body { min-height: 100vh; } [hidden] { display: none !important; }
 .builder strong { flex: 1 1 240px; }
 .builder button { min-height: 44px; font-size: 16px; padding: 0 16px; }
 .hero button:disabled { opacity: .48; cursor: not-allowed; }
+.calibrating .says h1 { font-size:clamp(32px,4vw,64px); }
+.calibrating .says p { font-size:clamp(18px,1.6vw,26px); }
+.calibrating .says { gap:12px; }
 .fighter summary { cursor:pointer; font-weight:700; font-size:18px; padding:6px 0; }
 .fighter .sets, .fighter p { margin-top:14px; }
 .quality { display:flex; gap:12px 20px; flex-wrap:wrap; align-items:center; padding:10px 20px; color:#fff; background:#222b33; }

@@ -1,6 +1,7 @@
 // Plays a whole round against the recorded boxer in a real browser, then checks what landed on disk.
 // Usage: node full-run.mjs <address> <data folder> <folder for pictures> [seconds] [mirror]      BROWSER=path to use another browser than Edge. BAG=still for a bag that never moves. EARS=off for no microphone. SPEED=1.5 for faster hands and a faster camera
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { Input, ALL_FORMATS, BufferSource } from 'mediabunny';
 import { chromium } from 'playwright-core';
 const [url, data, out, seconds = '40', mirror] = process.argv.slice(2), here = process.env.TESTS || path.dirname(fileURLToPath(import.meta.url)); fs.mkdirSync(out, { recursive: true });
 let bad = 0;
@@ -42,6 +43,14 @@ try {
   ok('coach audio rendered against video time', round.audioSynced === true);
   const film = path.join(data, 'videos', round.video || 'none'); ok('the video is on disk, under a name he can read', fs.existsSync(film) && fs.statSync(film).size > 200000, `${round.video} ${Math.round(fs.statSync(film).size / 1000)} KB, starts ${round.videoAt} s before the bell`);
   for (let i = 0; i < 90 && !round.drawn; i++) { await page.waitForTimeout(1000); round = read(); } const two = path.join(data, 'videos', round.drawn || 'none'); ok('and a second one with the tracker on it', fs.existsSync(two) && /with tracker/.test(two) && fs.statSync(two).size > 200000, `${round.drawn} ${Math.round(fs.statSync(two).size / 1000)} KB`);
+  for (const name of [film,two]) {
+    const input=new Input({source:new BufferSource(fs.readFileSync(name)),formats:ALL_FORMATS});
+    try {
+      const audio=await input.getPrimaryAudioTrack(), video=await input.getPrimaryVideoTrack();
+      const difference=audio ? Math.abs(await video.computeDuration()-await audio.computeDuration()) : Infinity;
+      ok('audio covers the video',difference<.15, name+' offset '+difference);
+    } finally { input.dispose(); }
+  }
   films = { plain: film, drawn: two }; const last1 = round.calls.at(-1), look = (which) => page.evaluate(async ([which, to]) => { // counts the tracker's own green and yellow in one picture of the video
     const v = document.createElement('video'); v.muted = true; v.src = URL.createObjectURL(await (await fetch('/test-film/' + which)).blob()); await new Promise((r, no) => { v.onloadeddata = r; v.onerror = () => no(new Error(which + ' does not play')); }); v.currentTime = to; await new Promise((r) => { v.onseeked = r; });
     const c = Object.assign(document.createElement('canvas'), { width: v.videoWidth, height: v.videoHeight }), g = c.getContext('2d'); g.drawImage(v, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if ((d[i] < 60 && d[i + 1] > 165 && d[i + 2] > 110 && d[i + 2] < 190) || (d[i] > 225 && d[i + 1] > 150 && d[i + 1] < 210 && d[i + 2] < 60)) n++; return { n, long: v.duration, pic: c.toDataURL('image/png') };

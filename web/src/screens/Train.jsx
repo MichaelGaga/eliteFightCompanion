@@ -36,7 +36,7 @@ export function Train({ session, onStop, onCamera, onRetry }) {
   const q=v.quality, setup=v.step==='calibrate';
   const tint = live && !v.lost && c?.done ? (c.ok ? 'yes' : 'no') : '';
   const rows = v.checks && [['In view', v.checks.seen], ['Side on', v.checks.side], ['Arms out', v.checks.stretch], ['Guard up', v.checks.bend], [`Jab ${v.checks.jab} of 3`, v.checks.jab >= 3], [`Cross ${v.checks.cross} of 3`, v.checks.cross >= 3], ...(v.bag ? [['Sees your bag', true]] : []), ...(v.hears ? [['Hears you hit', true]] : [])];
-  return <div className={`train ${tint}`}>
+  return <div className={`train ${tint} ${setup ? "calibrating" : ""}`}>
     <header className="top"><Mark /><p className="grow">{setup ? 'Calibration · '+Math.max(0,v.progress)+' / 12 punches' : v.lead ? stanceName(v.lead) : '2 minute round'}</p>
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
       {v.filming && <p className="filming"><i />Recording</p>}

@@ -12,7 +12,7 @@ export class Sound {
   say(line) { // answers how long it takes to say
     const clips = this.voice[line] ? [this.voice[line]] : line.split(' ').map(k => this.voice[k]);
     if (clips.some(b => !b)) return 0;
-    this.events?.push({at:performance.now()/1000,kind:'say',line});
+    this.events?.push({at:this.capture ?? performance.now()/1000,kind:'say',line});
     for (const source of this.playing) source.stop(this.when ?? 0);
     const start = this.when ?? this.ctx.currentTime;
     let duration = 0;
@@ -30,7 +30,7 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + long); o.connect(g).connect(this.out); o.start(t); o.stop(t + long + 0.02);
   }
   play(what) {
-    this.events?.push({at:performance.now()/1000,kind:'play',line:what});
+    this.events?.push({at:this.capture ?? performance.now()/1000,kind:'play',line:what});
     if (what === 'tick') { this.tone(880, 880, 0, 0.09); this.tone(1320, 1320, 0.08, 0.16); }
     if (what === 'cross') this.tone(190, 120, 0, 0.32, 0.4, 'square');
     if (what === 'beep') this.tone(660, 660, 0, 0.16);

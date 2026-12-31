@@ -8,7 +8,8 @@ const key = angle => 'fighter.v1.' + angle;
 export function readProfile(angle) {
   try {
     const p = JSON.parse(localStorage.getItem(key(angle)));
-    return p?.arm?.upper && p.arm.fore && p.guard && p.motion?.rupper?.normal ? p : null;
+    return p?.angle===angle && p.arm?.upper && p.arm.fore && p.guard?.L && p.guard.R &&
+      Object.keys(PUNCH).every(k=>['slow','normal'].every(speed=>Number.isFinite(p.motion?.[k]?.[speed]?.recovery))) ? p : null;
   } catch { return null; }
 }
 export function forget(angle) { localStorage.removeItem(key(angle)); }
@@ -42,21 +43,22 @@ export class Calibration {
   }
   retry() {
     this.samples = []; this.arms.start(); this.peak = null; this.home = null;
-    this.started = null; this.warn = ''; this.last = null;
+    this.away=0; this.started = null; this.warn = ''; this.last = null;
   }
   advance(t) {
-    this.step++; this.retry(); this.after = t + 1;
+    this.step++; this.retry(); this.after = t + .55;
     if (this.step < moves.length) this.say(this.step < 0 ? 'bend' : moves[this.step].k);
   }
   get instruction() {
     if (this.step === -2) return ['Face the camera', 'Stretch both arms out to the sides at shoulder height. Hold for a second.'];
-    if (this.step === -1) return ['Take your stance', 'Turn to your chosen angle. Hold both gloves by your chin, slightly apart.'];
+    if (this.step === -1) return [angles[this.profile.angle]+' view', 'Take your stance. Hold both gloves by your chin, slightly apart.'];
     if (!moves[this.step]) return ['Profile ready', 'Save these measurements, then start a round with the bag to your side.'];
     const {k,speed} = moves[this.step];
     return [PUNCH[k].number + ' · ' + PUNCH[k].name, (speed === 'slow' ? 'One slow punch' : 'One at normal speed') + ' from guard, then return to guard.'];
   }
   add(t, body) {
-    if (this.step >= moves.length || t < this.after) return;
+    if (this.step >= moves.length) return;
+    if (t < this.after) { this.warn='Get ready…'; return; }
     const p=body?.p, T=p && torso(p), profile=this.profile;
     if (this.last != null && t-this.last > .45) this.retry();
     if (!T || ![11,12,23,24].every(i=>p[i][2]>.5)) { this.warn='Step back until both shoulders and hips are visible.'; return; }
@@ -97,8 +99,10 @@ export class Calibration {
     if (this.started===null && d>.22) this.started=t;
     if (this.started===null) return;
     if (t-this.started>4) { this.retry(); this.warn='Try again from guard.'; return; }
+    if (d>.3) this.away++;
     if (!this.peak || d>this.peak.d) this.peak={d,t,reach:distance(p[i],p[i-4])/T,rotation:turn-profile.turn};
-    if (d>.26 || this.peak.d<.38 || t-this.started<.12) return;
+    if (d>.26 || t-this.started<.12) return;
+    if (this.peak.d<.38 || this.away<2) { this.retry(); this.warn='Repeat the punch from guard.'; return; }
     profile.motion[k] ??= {};
     profile.motion[k][speed]={extension:this.peak.d,reach:this.peak.reach,rotation:this.peak.rotation,
       outward:this.peak.t-this.started,recovery:t-this.peak.t};
