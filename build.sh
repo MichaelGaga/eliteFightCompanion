@@ -6,7 +6,7 @@
 set -e
 here="$(cd "$(dirname "$0")" && pwd)"; work="${1:-$here/.build}"; ver="$(tr -d '[:space:]' < "$here/server/version.txt")"
 mkdir -p "$work/web" "$work/server"; cp -r "$here/web/." "$work/web/"; cp -r "$here/server/." "$work/server/"
-[ -f "$work/web/public/say/man/jab.wav" ] || python3 "$here/tools/make_voices.py" "$work/web/public/say" $VOICE
+[ -f "$work/web/public/say/woman/lupper.wav" ] || python3 "$here/tools/make_voices.py" "$work/web/public/say" $VOICE
 (cd "$work/web" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npx vite build --logLevel warn)
 rm -rf "$work/server/dist"; cp -r "$work/web/dist" "$work/server/dist"
 cd "$work/server"

@@ -1,18 +1,37 @@
 import { useState } from 'react';
-import { SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
+import { PUNCH, SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
 import { VOICES } from '../hooks/sound.js';
 import { Button, Card, Icon } from '../ui/parts.jsx';
 
 const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'Arms out, then guard up with your chin down, so it knows what right looks like on you. Then three jabs and three crosses, for your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes, ticks what you throw, and tells you when your chin comes up or a hand drops.']];
 
-export function Home({ rounds, set, onSet, record, onRecord, hear, onHear, voice, onVoice, space, drawing, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
+export function Home({ combos, saveCombos, rounds, set, onSet, record, onRecord, hear, onHear, voice, onVoice, space, drawing, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
+  const [draft, setDraft] = useState([]);
+  const custom = set === 'custom';
   const [sure, setSure] = useState(''), list = combosIn(set), few = [...list].sort((a, b) => a.length - b.length), show = [0, 0.3, 0.55, 0.8, 1].map((x) => few[Math.round(x * (few.length - 1))]);
   return <main className="home">
     <section className="hero">
-      <div className="row"><h1 className="grow">What should I call?</h1><Button icon="play" className="huge" onClick={onStart}>Start the round</Button></div>
+      <div className="row"><h1 className="grow">What should I call?</h1><Button icon="play" className="huge" disabled={custom && (!combos.length || draft.length > 0)} onClick={onStart}>Start the round</Button></div>
       <div className="sets" role="radiogroup" aria-label="Combos">{Object.entries(SETS).map(([id, s]) => <button type="button" role="radio" aria-checked={id === set} key={id} className={id === set ? 'on' : ''} onClick={() => onSet(id)}>{s.name}</button>)}</div>
       <p>{SETS[set].note} It checks which hand and the order. It can’t tell a hook from an uppercut yet.</p>
-      <ul className="examples">{[...new Set(show)].map((c) => <li key={c}>{nameOf(c)}</li>)}</ul>
+      {custom ? <section className="builder" aria-label="Build a combo">
+        <div className="sets">{Object.entries(PUNCH).map(([key, punch]) =>
+          <button key={key} disabled={draft.length >= 5} onClick={() => setDraft([...draft, key])}>{punch.name}</button>)}</div>
+        <div className="sets">
+          <strong aria-live="polite">{draft.length ? draft.map(k => PUNCH[k].name).join(' → ') : 'Pick punches in order'}</strong>
+          <button disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo</button>
+          <button disabled={!draft.length} onClick={() => setDraft([])}>Clear</button>
+          <button className="on" disabled={!draft.length} onClick={() => { saveCombos([...combos, draft.join(' ')]); setDraft([]); }}>Add to round</button>
+        </div>
+        {draft.length > 0 && <p>Add this combo or clear it before starting.</p>}
+        {combos.map((c, i) => <div key={i} className="sets rec">
+          <strong>{i + 1}. {nameOf(c)}</strong>
+          <button disabled={i === 0} onClick={() => {
+            const next = [...combos]; next.splice(i, 1); next.splice(i - 1, 0, c); saveCombos(next);
+          }}>Move up</button>
+          <button aria-label={`Remove combo ${i + 1}`} onClick={() => saveCombos(combos.filter((_, n) => n !== i))}>Remove</button>
+        </div>)}
+      </section> : <ul className="examples">{[...new Set(show)].map((c) => <li key={c}>{nameOf(c)}</li>)}</ul>}
       <div className="row rec"><b className="label">Coach’s voice</b><div className="sets small2" role="radiogroup" aria-label="Coach’s voice">{Object.entries(VOICES).map(([id, name]) => <button type="button" role="radio" aria-checked={id === voice} key={id} className={id === voice ? 'on' : ''} onClick={() => onVoice(id)}>{name}</button>)}</div><p className="grow">Press one to hear it.</p></div>
       <div className="row rec"><button type="button" role="switch" aria-checked={record} className={`switch ${record ? 'on' : ''}`} onClick={() => onRecord(!record)}><i /><span>Record a video of every round</span></button><p className="grow">{record ? 'Saves two: one plain, and after the round one with the tracker drawn on. They stay on this PC.' : 'Off. Only your score and the tracked dots are kept.'}</p></div>
       <div className="row rec"><button type="button" role="switch" aria-checked={hear} className={`switch ${hear ? 'on' : ''}`} onClick={() => onHear(!hear)}><i /><span>Listen for your punches</span></button><p className="grow">{hear ? 'Uses the microphone to time each hit. It only measures loudness and records no sound.' : 'Off. It goes by the camera alone.'}</p></div>
