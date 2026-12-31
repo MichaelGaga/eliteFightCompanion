@@ -6,7 +6,7 @@ import { Button, Card, Icon } from '../ui/parts.jsx';
 
 const STEPS = [['camera', 'Camera to your side', 'About 3 metres away, you and the bag both in the picture. From behind the bag it is blind.'], ['sound', 'Do what the voice says', 'Arms out, then guard up with your chin down, so it knows what right looks like on you. Then three jabs and three crosses, for your stance.'], ['check', 'Both gloves up to start', 'It calls for two minutes, ticks what you throw, and tells you when your chin comes up or a hand drops.']];
 
-export function Home({ angle, onAngle, lead, onLead, onCalibrate, combos, saveCombos, rounds, set, onSet, record, onRecord, hear, onHear, voice, onVoice, space, drawing, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
+export function Home({ handsUp, onHandsUp, angle, onAngle, lead, onLead, onCalibrate, combos, saveCombos, rounds, set, onSet, record, onRecord, hear, onHear, voice, onVoice, space, drawing, onStart, onWatch, onFolder, onDelete, onPick, onDraw }) {
   const [, refresh]=useState(0), profile=readProfile(angle);
   const [draft, setDraft] = useState([]);
   const custom = set === 'custom';
@@ -34,6 +34,10 @@ export function Home({ angle, onAngle, lead, onLead, onCalibrate, combos, saveCo
           <button aria-label={`Remove combo ${i + 1}`} onClick={() => saveCombos(combos.filter((_, n) => n !== i))}>Remove</button>
         </div>)}
       </section> : <ul className="examples">{[...new Set(show)].map((c) => <li key={c}>{nameOf(c)}</li>)}</ul>}
+      <div className="row rec">
+        <button type="button" role="switch" aria-checked={handsUp} className={`switch ${handsUp ? 'on' : ''}`} onClick={() => onHandsUp(!handsUp)}><i /><span>Hands Up</span></button>
+        <p className="grow">Before each combo, the coach waits for both gloves beside your face. The clock keeps running.</p>
+      </div>
       <details className="fighter rec">
         <summary>Fighter calibration · {profile ? angles[angle] + ' saved' : 'Set up a profile'}</summary>
         <p>Save one stance per view on this device. Face the camera first, then turn to the selected angle for your guard and punches. Keep the camera beside the bag for scored rounds.</p>

@@ -25,7 +25,7 @@ export function Review({ round, shots, points, oops, whole: opened, drawing, mad
   const answer = (agree) => { const next = { ...checked, [c.n]: agree }; save(next); const on = calls.findIndex((x, i) => i > at && !(x.n in next)), first = calls.findIndex((x) => !(x.n in next)); if (on >= 0) setAt(on); else if (first >= 0) setAt(first); };
   const rest = () => save(Object.fromEntries(calls.map((x) => [x.n, checked[x.n] ?? true])));
   const rate = s.checked ? s.agreed / s.checked : 0, pass = !left && rate >= 0.9;
-  if (!calls.length) return <main className="home"><Card><h1>No calls in that round</h1><p className="note">It could not see you long enough to call anything.</p><div className="row"><Button onClick={onAgain}>Go again</Button><Button look="line" onClick={onHome}>Home</Button></div></Card></main>;
+  if (!calls.length) return <main className="home"><Card><h1>No calls in that round</h1><p className="note">{round.handsUp ? 'The coach needs to see both gloves beside your face before calling a combo.' : 'It could not see you long enough to call anything.'}</p><div className="row"><Button onClick={onAgain}>Go again</Button><Button look="line" onClick={onHome}>Home</Button></div></Card></main>;
   return <main className="review">
     <section className="card">
       <div className="row"><h1 className="grow">{c.n}. {nameOf(c.call)}</h1><span className={`badge ${c.ok ? 'yes' : 'no'}`}><Icon name={c.ok ? 'check' : 'cross'} />{whyText(c)}</span></div>

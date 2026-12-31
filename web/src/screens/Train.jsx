@@ -24,6 +24,7 @@ function Big({ v }) {
   if (v.step === 'count') return <h1 className="count">{v.countdown || 1}</h1>;
   if (v.step === 'done') return say('Time', 'Packing up your round.');
   if (v.lost) return say('I can’t see you', 'The clock is stopped. Step back into the picture.');
+  if (v.waiting) return say('Hands up', v.waiting === 'hidden' ? 'I can’t see both gloves. Keep them by your cheeks and turn slightly.' : 'Bring both gloves to your cheeks.');
   const c = v.call; if (!c) return say('Here we go', 'Listen for the first call.');
   return <><h1 className={`callName n${split(c.call).length}`}><Words call={c.call} hits={c.hits} done={c.done} /></h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div></>;
 }
