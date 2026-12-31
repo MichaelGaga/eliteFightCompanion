@@ -1,5 +1,5 @@
 // Draws what the tracker saw onto a picture: lines, glove dots, and the call with its tick or cross. For the videos that get saved.
-import { PUNCH, formText, split } from '../model/calls.js';
+import { punchLabel, formText, split } from '../model/calls.js';
 import { BAG, HANDS, LINES, dot, headOf } from './Body.jsx';
 
 export function overlay(g, W, H, p, lead, call, bag, chin, note) {
@@ -20,7 +20,7 @@ function tags(g, form, k, x0, y0) {
   g.restore();
 }
 function words(g, { call, hits, done, ok, form }, k, W, H) { // same colours as the screen: green as it lands, yellow for one it did not see
-  const said = split(call).map((x) => PUNCH[x].name), mark = done ? k * 7 : 0; let size = k * 5.5, wide;
+  const said = split(call).map((x) => punchLabel(x)), mark = done ? k * 7 : 0; let size = k * 5.5, wide;
   const font = () => { g.font = `700 ${size}px "Inter Variable", Inter, sans-serif`; wide = said.map((w) => g.measureText(w).width); return wide.reduce((a, b) => a + b, 0) + (said.length - 1) * size * 0.45 + mark + k * 5; };
   let all = font(); if (all > W * 0.94) { size *= (W * 0.94 - mark - k * 5) / (all - mark - k * 5); all = font(); }
   const x0 = k * 3, h = k * 10, y0 = H - h - k * 3, y = y0 + h / 2; g.fillStyle = !done ? '#16191de6' : ok ? '#007a5b' : '#b3202f'; g.beginPath(); g.roundRect(x0, y0, all, h, k * 2); g.fill();

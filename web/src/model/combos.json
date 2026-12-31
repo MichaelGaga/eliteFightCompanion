@@ -1,11 +1,11 @@
 {
   "punches": {
-    "jab": { "name": "Jab", "hand": "lead", "kind": "straight" },
-    "cross": { "name": "Cross", "hand": "rear", "kind": "straight" },
-    "lhook": { "name": "Lead hook", "hand": "lead", "kind": "hook" },
-    "rhook": { "name": "Rear hook", "hand": "rear", "kind": "hook" },
-    "lupper": { "name": "Lead uppercut", "hand": "lead", "kind": "uppercut" },
-    "rupper": { "name": "Rear uppercut", "hand": "rear", "kind": "uppercut" }
+    "jab": { "number": 1, "name": "Jab", "hand": "lead", "kind": "straight" },
+    "cross": { "number": 2, "name": "Cross", "hand": "rear", "kind": "straight" },
+    "lhook": { "number": 3, "name": "Lead hook", "hand": "lead", "kind": "hook" },
+    "rhook": { "number": 4, "name": "Rear hook", "hand": "rear", "kind": "hook" },
+    "lupper": { "number": 5, "name": "Lead uppercut", "hand": "lead", "kind": "uppercut" },
+    "rupper": { "number": 6, "name": "Rear uppercut", "hand": "rear", "kind": "uppercut" }
   },
   "sets": {
     "mix": { "name": "Full mix", "note": "All six punches. Starts with singles and pairs, and builds up to fives.", "from": ["straights", "hooks", "uppers", "long"] },

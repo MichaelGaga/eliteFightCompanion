@@ -4,7 +4,9 @@ export const PUNCH = words.punches, SETS = { ...words.sets, custom: { name: 'My 
 export const validCombo = c => typeof c === 'string' && split(c).length <= 5 && split(c).every(k => Object.hasOwn(PUNCH, k));
 export const split = (combo) => combo.split(' ');
 export const combosIn = (set) => (SETS[set] || SETS.mix).from.flatMap((part) => words.combos[part]);
-export const nameOf = (combo) => split(combo).map((k, i) => (i ? PUNCH[k].name.toLowerCase() : PUNCH[k].name)).join(', ');
+export const punchLabel = k => `${PUNCH[k].number} · ${PUNCH[k].name}`;
+export const numbersOf = combo => split(combo).map(k => PUNCH[k].number).join('‑');
+export const nameOf = (combo) => numbersOf(combo) + ' · ' + split(combo).map((k, i) => (i ? PUNCH[k].name.toLowerCase() : PUNCH[k].name)).join(', ');
 // lead and rear become left and right once he has shown his stance
 export const handsOf = (combo, lead) => split(combo).map((k) => (PUNCH[k].hand === 'lead' ? lead : lead === 'L' ? 'R' : 'L'));
 export const whyText = (c) => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PUNCH, SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
+import { PUNCH, punchLabel, SETS, combosIn, dateText, nameOf, score, sizeText } from '../model/calls.js';
 import { VOICES } from '../hooks/sound.js';
 import { Button, Card, Icon } from '../ui/parts.jsx';
 
@@ -15,17 +15,17 @@ export function Home({ combos, saveCombos, rounds, set, onSet, record, onRecord,
       <div className="sets" role="radiogroup" aria-label="Combos">{Object.entries(SETS).map(([id, s]) => <button type="button" role="radio" aria-checked={id === set} key={id} className={id === set ? 'on' : ''} onClick={() => onSet(id)}>{s.name}</button>)}</div>
       <p>{SETS[set].note} It checks which hand and the order. It can’t tell a hook from an uppercut yet.</p>
       {custom ? <section className="builder" aria-label="Build a combo">
-        <div className="sets">{Object.entries(PUNCH).map(([key, punch]) =>
-          <button key={key} disabled={draft.length >= 5} onClick={() => setDraft([...draft, key])}>{punch.name}</button>)}</div>
+        <div className="sets">{Object.entries(PUNCH).map(([key]) =>
+          <button key={key} disabled={draft.length >= 5} onClick={() => setDraft([...draft, key])}>{punchLabel(key)}</button>)}</div>
         <div className="sets">
-          <strong aria-live="polite">{draft.length ? draft.map(k => PUNCH[k].name).join(' → ') : 'Pick punches in order'}</strong>
+          <strong aria-live="polite">{draft.length ? draft.map(punchLabel).join(' → ') : 'Pick punches in order'}</strong>
           <button disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}>Undo</button>
           <button disabled={!draft.length} onClick={() => setDraft([])}>Clear</button>
           <button className="on" disabled={!draft.length} onClick={() => { saveCombos([...combos, draft.join(' ')]); setDraft([]); }}>Add to round</button>
         </div>
         {draft.length > 0 && <p>Add this combo or clear it before starting.</p>}
         {combos.map((c, i) => <div key={i} className="sets rec">
-          <strong>{i + 1}. {nameOf(c)}</strong>
+          <strong>{nameOf(c)}</strong>
           <button disabled={i === 0} onClick={() => {
             const next = [...combos]; next.splice(i, 1); next.splice(i - 1, 0, c); saveCombos(next);
           }}>Move up</button>

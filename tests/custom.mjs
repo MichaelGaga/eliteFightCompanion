@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Order, PUNCH, handsOf } from '../web/src/model/calls.js';
+import { Order, numbersOf, PUNCH, handsOf } from '../web/src/model/calls.js';
 import { Sound, LINES } from '../web/src/hooks/sound.js';
+
+test('numbers stay relative to stance', () => {
+  assert.equal(numbersOf('jab cross lhook rhook lupper rupper'), '1‑2‑3‑4‑5‑6');
+});
 
 test('custom rounds repeat in order regardless of round progress', () => {
   for (const list of [['jab jab'], ['rhook lupper', 'cross', 'jab jab cross lhook cross']]) {
