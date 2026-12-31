@@ -55,12 +55,19 @@ export function App() {
   const session = useSession({ version: info?.version, onDone: (x) => { full(false); setLast(x); setScreen('review'); loadRounds(); } });
   const [saved, saveCombos] = useKept('customCombos', []);
   const combos = Array.isArray(saved) ? saved.filter(validCombo) : [];
+  const [page,setPage] = useState('Train');
+  const navigate = name => {
+    if (name==='My combos') setSet('custom');
+    setPage(name);
+    window.scrollTo(0,0);
+  };
+  const [handsUp, setHandsUp] = useKept('handsUp', false);
   const roundSet = set === 'custom' ? combos : set;
   const [angle,setAngle]=useKept('fighterAngle','side'), [lead,setLead]=useKept('fighterLead','L');
   const [calibrate,setCalibrate]=useState(false);
-  const begin = (keep, setup=false) => { setCalibrate(setup); full(true); setScreen('train'); session.start({ set: roundSet, record, hear:!setup && hear, voice, keep, angle, lead, calibrate:setup }); };
+  const begin = (keep, setup=false) => { setCalibrate(setup); full(true); setScreen('train'); session.start({ handsUp, set: roundSet, record, hear:!setup && hear, voice, keep, angle, lead, calibrate:setup }); };
   const watch = (round) => call(`/api/rounds/${round.id}/points`).catch(() => null).then((points) => { setLast({ round, points, whole: true }); setScreen('review'); });
-  const home = () => { session.stop(); full(false); setScreen('home'); loadRounds(); };
+  const home = () => { navigate('Train'); session.stop(); full(false); setScreen('home'); loadRounds(); };
   const drawing = useDrawn({ rounds, busy: screen === 'train' || screen === 'overlay' || !!state && ['installing', 'downloading'].includes(state), onDone: loadRounds });
   const picker = useRef(null), pick = () => picker.current.click(), [film, setFilm] = useState(null); // a video to put the tracker on
   const draw = (file, round) => { setFilm({ file, round, n: Date.now() }); setScreen('overlay'); };
@@ -73,14 +80,16 @@ export function App() {
   if (ended || lost && screen === 'home') return <div className="off"><Mark /><h1>{ended ? 'Elite Fight is closed' : 'Elite Fight has stopped'}</h1><p>Open it again from the icon on your desktop.</p></div>;
   if (!info) return <div className="off"><Mark /><p>Starting…</p></div>;
   return <>
-    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ angle, lead, calibrate, set: roundSet, record, hear:!calibrate && hear, voice, camera: id })} onRetry={() => session.start({ angle, lead, calibrate, set: roundSet, record, hear:!calibrate && hear, voice })} /></div>
+    <div hidden={screen !== 'train'}><Train session={session} onStop={home} onCamera={(id) => session.start({ handsUp, angle, lead, calibrate, set: roundSet, record, hear:!calibrate && hear, voice, camera: id })} onRetry={() => session.start({ handsUp, angle, lead, calibrate, set: roundSet, record, hear:!calibrate && hear, voice })} /></div>
     {screen !== 'train' && <div className="shell">
-      <header className="top"><Mark /><p className="grow">Companion {info.version}</p>
+      <header className="top"><Mark /><span className="version">{info.version}</span>
+        {screen==='home' ? <nav className="tabs grow">{['Train','My combos','Calibration','My rounds'].map(name=>
+          <button key={name} aria-current={page===name?'page':undefined} onClick={()=>navigate(name)}>{name}</button>)}</nav> : <div className="grow" />}
         {screen !== 'home' && <Button look="ondark" icon="back" onClick={home}>Home</Button>}
         <Button look="ondark" icon="update" onClick={() => act({ do: 'check' })}>Check for updates</Button><Button look="ondark" onClick={quit}>Close</Button></header>
       <UpdateBar u={info.update} version={info.version} act={act} />
       {oops && <p className="strip" role="alert">{oops}</p>}
-      {screen === 'home' && <Home angle={angle} onAngle={setAngle} lead={lead} onLead={setLead} onCalibrate={()=>begin(null,true)} combos={combos} saveCombos={saveCombos} rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} hear={hear} onHear={setHear} voice={voice} onVoice={(v) => { setVoice(v); hearVoice(v); }} space={info.videoSize} onStart={() => begin()} drawing={drawing} onWatch={watch} onFolder={openFolder} onPick={pick} onDraw={drawRound} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
+      {screen === 'home' && <Home page={page} navigate={navigate} handsUp={handsUp} onHandsUp={setHandsUp} angle={angle} onAngle={setAngle} lead={lead} onLead={setLead} onCalibrate={()=>begin(null,true)} combos={combos} saveCombos={saveCombos} rounds={rounds} set={SETS[set] ? set : 'mix'} onSet={setSet} record={record} onRecord={setRecord} hear={hear} onHear={setHear} voice={voice} onVoice={(v) => { setVoice(v); hearVoice(v); }} space={info.videoSize} onStart={() => begin()} drawing={drawing} onWatch={watch} onFolder={openFolder} onPick={pick} onDraw={drawRound} onDelete={(id) => call(`/api/rounds/${id}`, undefined, 'DELETE').then(setRounds, (e) => setOops(e.message))} />}
       <input ref={picker} type="file" accept="video/*,.mkv,.mov" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) draw(f, rounds.find((r) => r.video === f.name && !r.drawn)); }} />
       {screen === 'overlay' && film && <Overlay key={film.n} {...film} onPick={pick} onFolder={openFolder} onHome={home} />}
       {screen === 'review' && last && <Review key={last.round.id} {...last} drawing={drawing?.id === last.round.id ? drawing.percent : null} made={rounds.find((r) => r.id === last.round.id)?.drawn} onAgain={last.coach && (() => begin(last.coach))} onHome={home} />}

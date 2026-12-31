@@ -1,5 +1,11 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.14.0
+
+- **Hands Up.** Turn it on under Train → Coach settings. The coach waits for both gloves beside your cheeks before calling the next combo. The clock keeps running. The guard panel shows which glove to raise or bring into view.
+- **New training dashboard.** Use the tabs to build numbered combos, calibrate your camera and review past rounds. The live display shows your timer and punch sequence.
+- **Round review.** Select a missed call or a segment on the timeline to replay it.
+
 New in 0.13.0
 
 - **Fighter calibration.** Open Fighter calibration on the home screen, choose a view and stance, then select Calibrate now. Show your reach, hold your guard and throw each punch slowly and at normal speed. Save a separate profile for front, 45° and side views on this device. For scored rounds, keep the camera beside the bag. The coach still checks your stance and bag contact before the bell.

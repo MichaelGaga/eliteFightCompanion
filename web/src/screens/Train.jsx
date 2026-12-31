@@ -1,6 +1,7 @@
 import { clock, formText, split, stanceName, whyText } from '../model/calls.js';
 import { Button, Icon, Mark, Tags } from '../ui/parts.jsx';
-import { Words } from '../ui/Words.jsx';
+import { Sequence } from '../ui/Sequence.jsx';
+import { PUNCH } from '../model/calls.js';
 
 const TIPS = { back: ['Step back', 'I need to see you from head to feet.'], closer: ['Come closer', 'You are too small in the picture.'], side: ['Turn side on', 'Face the bag, with the camera to your side.'], hold: ['Hold it there', 'I can see you.'] };
 const TROUBLE = {
@@ -24,8 +25,19 @@ function Big({ v }) {
   if (v.step === 'count') return <h1 className="count">{v.countdown || 1}</h1>;
   if (v.step === 'done') return say('Time', 'Packing up your round.');
   if (v.lost) return say('I can’t see you', 'The clock is stopped. Step back into the picture.');
+  if (v.waiting) return <>
+    <b className="eyebrow">Guard check</b><h1>Hands up</h1>
+    <p>{v.waiting==='hidden' ? 'Show both gloves beside your face. Turn slightly.' : 'Bring both gloves to your cheeks.'}</p>
+    <p className="small">The clock is still running.</p>
+    <div className="guardList">{v.hands?.map((s,i)=><div key={i} className={s}>
+      {i?'Right':'Left'} glove · {s==='down'?'Raise to cheek':s==='ready'?'Ready':'Out of view'}</div>)}</div>
+  </>;
   const c = v.call; if (!c) return say('Here we go', 'Listen for the first call.');
-  return <><h1 className={`callName n${split(c.call).length}`}><Words call={c.call} hits={c.hits} done={c.done} /></h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div></>;
+  const keys = split(c.call);
+  return <><b className="eyebrow">Combo {c.n}</b>
+    <Sequence punches={keys} hits={c.hits}/>
+    <h1 className={`callName n${keys.length}`}>{keys.map((k,i)=><span className={c.hits[i]?'landed':''} key={i}>{PUNCH[k].name} </span>)}</h1><div className={`mark2 ${c.done ? (c.ok ? 'yes' : 'no') : ''}`}>{c.done ? <Icon name={c.ok ? 'check' : 'cross'} size={150} /> : <span>…</span>}</div><p className="why">{c.done ? whyText(c) : ' '}</p><div className="formRow"><Tags of={formText(c.form)} /></div>
+    {v.nextCombo && <div className="row upcoming"><b className="eyebrow">Next</b><Sequence punches={split(v.nextCombo)}/></div>}</>;
 }
 
 // What holds it back: a camera in the dark takes fewer pictures, and other programs take power away from the tracker.
@@ -41,9 +53,12 @@ export function Train({ session, onStop, onCamera, onRetry }) {
       {v.cameras?.length > 1 && !live && v.step !== 'count' && <label className="row">Camera<select className="field" value={v.camera} onChange={(e) => onCamera(e.target.value)}>{v.cameras.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
       {v.filming && <p className="filming"><i />Recording</p>}
       <Button look="ondark" icon="stop" onClick={onStop}>Stop</Button></header>
+    {live && <div className="roundBar"><strong>{clock(Math.ceil(v.left))}</strong>
+      <progress aria-label="Round progress" value={v.seconds-v.left} max={v.seconds} />
+      {v.handsUp && <b className="eyebrow">Hands Up · On</b>}</div>}
     <div className={`stage ${v.at === 'trouble' ? 'alone' : ''}`}>
       <section className="cam" hidden={v.at === 'trouble'} style={{ aspectRatio: `${W} / ${H}` }}><video ref={video} muted playsInline /><canvas ref={lines} hidden={v.at !== 'on'} aria-hidden="true" /></section>
-      <section className="says" aria-live="polite">
+      <section className={v.waiting && !v.lost ? "says guardPanel" : "says"} aria-live="polite">
         {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={onRetry}>Try again</Button></> : <Big v={v} />}
         {setup && <div className="sets">{v.complete
           ? <button className="on" onClick={()=>{if(session.saveProfile()) onStop();}}>Save profile</button>
@@ -59,6 +74,8 @@ export function Train({ session, onStop, onCamera, onRetry }) {
       <span>{v.bag?'✓ Bag':'Bag checked on contact'}</span>
       {v.checks && (!v.checks.stretch || !v.checks.bend && v.step!=='bend') && ['bend','jabs','crosses','gloves'].includes(v.step) && <button onClick={onRetry}>Calibration incomplete · retry setup</button>}
     </div>}
+    {setup && <div className="phases">{['Reach','Guard','Punches','Save'].map((name,i)=>
+      <b className={i<=(v.complete?3:v.progress<0?v.progress+2:2)?'active':''} key={name}>{i+1} · {name}</b>)}</div>}
     <footer>
       {live || v.step === 'done' ? <><div className="fig"><b>{clock(Math.ceil(v.left))}</b><span>left</span></div><div className="fig"><b>{v.ticks}<i> of {v.count}</i></b><span>ticks</span></div>{[['chin', 'chin down'], ['guard', 'guard up']].map(([k, name]) => <div className="fig" key={k}><b>{v.form[k].right}<i> of {v.form[k].all}</i></b><span>{name}</span></div>)}<p className="keys"><span className="dot lead" />Lead hand<span className="dot rear" />Rear hand{v.bag && <><span className="dot bag" />Your bag</>}{v.hears && <><Icon name="sound" />Hearing your punches</>}</p></>
         : rows ? rows.map(([name, ok]) => <p key={name} className={`checkRow ${ok ? 'ok' : ''}`}><Icon name={ok ? 'check' : 'next'} />{name}</p>) : <p className="note">The video stays on this PC.</p>}

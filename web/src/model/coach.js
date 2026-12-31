@@ -1,6 +1,7 @@
 // The coach: checks the camera can see him, learns his jab and cross, then runs the round. He never has to touch anything.
 // It knows nothing about screens or cameras. It is given body points and the time, and it speaks through `say` and `sound`.
 import { Judge, Punches, Verdict, median, torso } from './judge.js';
+import { Guard } from './guard.js';
 import { Order, handsOf } from './calls.js';
 import { Bag, SMALL } from './bag.js';
 import { Arms, HOLD } from './arms.js';
@@ -19,13 +20,14 @@ export function stand(p, W, H) {
 }
 
 export class Coach {
-  constructor({ taught, say, sound, set = 'mix', seconds = ROUND, random = Math.random }) {
-    Object.assign(this, { taught, say, sound, set, seconds, random });
+  constructor({ taught, say, sound, handsUp = false, set = 'mix', seconds = ROUND, random = Math.random }) {
+    Object.assign(this, { taught, say, sound, handsUp, set, seconds, random });
+    this.guard = new Guard();
     this.step = 'find'; this.tip = 'back'; this.checks = { seen: false, side: false, stretch: false, bend: false, jab: 0, cross: 0 }; this.limbs = new Arms(); this.form = new Form();
     this.calls = []; this.now = null; this.left = seconds; this.lost = false; this.lead = null; this.bag = 0; this.sure = { L: 0.2, R: 0.2 };
     this.facing = []; this.good = null; this.spoke = -99; this.quiet = 0; this.t = null; this.seenAt = null; this.upAt = null; this.next = null; this.warned = false;
   }
-  speak(line, t) { const long = this.say(line) || 1; this.spoke = t; this.quiet = t + long; return long; }
+  speak(line, t) { if (line === 'hands' || line === 'both') this.reminded = t; const long = this.say(line) || 1; this.spoke = t; this.quiet = t + long; return long; }
   go(step, t) { this.step = step; this.since = t; this.tip = null; }
   nag(line, t, every = 7) { this.tip = line; if (t > this.quiet + 1 && t - this.spoke > every) this.speak(line, t); }
   watch() { this.judge = new Judge(this.taught, this.bag); this.punches = new Punches(0.2); if (!this.again_ || this.watcher?.side !== this.bag) { this.watcher = new Bag(this.bag); this.reach = new Reach(this.bag); } }
@@ -33,10 +35,11 @@ export class Coach {
   get onBag() { return !!this.watcher?.found && this.watcher.quick && this.reach.agree(this.t, this.watcher.hits.map((e) => e.t), this.watcher.since); }
 
   // Learned already in this sitting: go straight to "gloves up".
-  again() { this.cued = null; this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
+  again() { this.waiting = this.reminded = null; this.guard = new Guard(); this.cued = null; this.calls = []; this.now = null; this.left = this.seconds; this.warned = false; this.next = null; this.upAt = null; this.again_ = true; this.step = 'find'; this.good = null; this.facing = []; }
 
   // One picture. body is null when nobody was found in it. grey: the same picture, small and grey, as { data, width, height }. gloves: his points with each hand where its glove is.
   picture(t, body, W, H, grey, gloves) {
+    if (this.handsUp && this.step === 'round') this.guard.observe(t, body?.p, gloves);
     const gap = this.t === null ? 0 : Math.min(0.5, t - this.t); this.t = t; let hits = [];
     if (body) {
       if (this.seenAt === null || t - this.seenAt > 0.5) this.backAt = t;
@@ -151,6 +154,16 @@ export class Coach {
     if (c?.done && c.formAt && t >= c.formAt) this.shape(c, t);
     if (this.now && !this.now.done || t < this.next) return;
     if (this.left <= 0) { this.now = null; this.go('done', t); this.sound('bell'); this.speak('time', t); return; }
+    if (this.handsUp) {
+      if (!this.guard.ready(t)) {
+        this.now = null;
+        this.waiting = this.guard.state || 'hidden';
+        if (this.waiting !== 'ready' && t >= this.quiet && t - (this.reminded ?? -Infinity) >= 4) this.speak('hands', t);
+        return;
+      }
+      this.waiting = null;
+      if (t < this.quiet + .15) return;
+    }
     const call = this.line.next(1 - this.left / this.seconds), hands = handsOf(call, this.lead), long = this.speak(call, t);
     this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first + this.extraTime(call), seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure, this.lead) };
   }
