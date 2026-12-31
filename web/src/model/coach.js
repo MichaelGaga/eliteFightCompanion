@@ -80,6 +80,15 @@ export class Coach {
     if (t - this.good < 1.2 || this.facing.length < 12 || t < this.quiet) return;
     this.bag = f > 0 ? 1 : -1; this.watch();
     if (this.again_ && this.lead) { this.go('gloves', t); this.speak('gloves', t); return; }
+    if (this.profile) {
+      const p=this.profile;
+      this.limbs.size=p.arm;
+      this.gloveFinder.arm=p.arm;
+      this.form.chin=p.chin; this.form.hand=p.hand;
+      if (p.angle!=='front') this.gloveFinder.guard=structuredClone(p.guard);
+      this.checks.stretch=true;
+      this.go('bend',t); this.speak('bend',t); return;
+    }
     this.limbs = new Arms(); this.form = new Form(); this.checks.stretch = this.checks.bend = false; this.go('stretch', t); this.speak('stretch', t);
   }
   // Arms out, then arms bent: that is how long they are. If the camera cannot make it out, it carries on without.
@@ -88,7 +97,7 @@ export class Coach {
   pose(name, t, body, next) {
     if (t < this.quiet - 0.3) return this.limbs.start();
     if (this.limbs.hold(name, t, body?.p)) { this.checks[name] = true; this.sound('tick'); return next(); }
-    if (t - this.since > HOLD.most) return next();
+    if (t - this.since > HOLD.most && !this.profile) return next();
     this.nag(name, t, 9);
   }
   learn(t, line) { this.heard = { L: [], R: [] }; this.checks.jab = this.checks.cross = 0; this.go('jabs', t); this.speak(line, t); }
@@ -117,6 +126,14 @@ export class Coach {
     if (left <= 3 - this.beeps && this.beeps < 3) { this.beeps++; this.sound('beep'); }
     if (left <= 0) { this.go('round', t); this.sound('bell'); this.next = t + 1.8; }
   }
+  extraTime(call) {
+    if (!this.profile || this.profile.lead!==this.lead) return 0;
+    // Give slower recoveries a little room without changing what counts as a hit.
+    return Math.min(1,call.split(' ').reduce((sum,k)=>{
+      const m=this.profile.motion[k].normal;
+      return sum+Math.max(0,m.outward+m.recovery-.45);
+    },0));
+  }
   round(t, s, hits, gap) {
     // Out of the picture: stop the clock, drop the call it could not watch, and carry on when he is back.
     if (!this.lost && t - this.seenAt > 1.2) { this.lost = true; this.now = null; this.speak('lost', t); return; }
@@ -135,7 +152,7 @@ export class Coach {
     if (this.now && !this.now.done || t < this.next) return;
     if (this.left <= 0) { this.now = null; this.go('done', t); this.sound('bell'); this.speak('time', t); return; }
     const call = this.line.next(1 - this.left / this.seconds), hands = handsOf(call, this.lead), long = this.speak(call, t);
-    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first, seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure, this.lead) };
+    this.now = { n: this.calls.length + 1, call, hands, at: t, until: t + long + TIME.first + this.extraTime(call), seen: [], arms: [], hits: [], verdict: new Verdict(hands, this.sure, this.lead) };
   }
   // The bag took a hit but not every one showed on it, and he has stopped: his arms may say the rest. Only arms that moved as the bag was hit count.
   armsSay(c, t) {

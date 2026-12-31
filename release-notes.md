@@ -1,5 +1,11 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.13.0
+
+- **Fighter calibration.** Open Fighter calibration on the home screen, choose a view and stance, then select Calibrate now. Show your reach, hold your guard and throw each punch slowly and at normal speed. Save a separate profile for front, 45° and side views on this device. For scored rounds, keep the camera beside the bag. The coach still checks your stance and bag contact before the bell.
+- **Steadier tracking.** The overlay now dampens isolated jumps when a wrist is hard to see. Quick, clearly visible punches still move the glove markers immediately. The camera check shows wrist visibility, lighting, glove detection, bag detection and tracking speed.
+- **Recording audio.** New recordings use the camera timeline to place calls, ticks and bells in both videos. Existing recordings stay unchanged. If the PC cannot render the new audio, the original recording is kept and the app warns you.
+
 New in 0.12.0
 
 - **My combos.** Choose up to five punches in order, then press **Add to round**. One combo repeats until the bell. Add more and the coach cycles through your list in order. Your list is saved on this device.

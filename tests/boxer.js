@@ -36,7 +36,7 @@ window.boxer = { plan: [], clip: 'idle', from: 0, away: false, mirror: false, st
   });
   // The room, as a microphone hears it: hum, footsteps, a thud for every hit, and the app's own voice coming back out of the speakers.
   let speakers = null; const plug = AudioNode.prototype.connect;
-  AudioNode.prototype.connect = function (to, ...more) { if (to instanceof AudioDestinationNode && !this.context.isRoom) { speakers = this.context.createMediaStreamDestination(); plug.call(this, speakers); } return plug.call(this, to, ...more); };
+  AudioNode.prototype.connect = function (to, ...more) { if (to instanceof AudioDestinationNode && this.context instanceof AudioContext && !this.context.isRoom) { speakers = this.context.createMediaStreamDestination(); plug.call(this, speakers); } return plug.call(this, to, ...more); };
   async function room() {
     if (B.deaf) throw new DOMException('no', 'NotAllowedError');
     const c = new AudioContext(); c.isRoom = true; await c.resume(); const out = c.createMediaStreamDestination(), long = c.sampleRate, noise = c.createBuffer(1, long * 2, long), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

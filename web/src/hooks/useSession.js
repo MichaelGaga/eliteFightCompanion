@@ -11,6 +11,8 @@ import { overlay } from '../ui/overlay.js';
 import { Eyes } from './eyes.js';
 import { listen } from './listen.js';
 import { Recorder } from './recorder.js';
+import { Calibration, light, readProfile } from '../model/profile.js';
+import { Steady } from '../model/steady.js';
 import { Sound } from './sound.js';
 
 const TROUBLE = { NotAllowedError: 'off', NotFoundError: 'none', OverconstrainedError: 'none', NotReadableError: 'busy', AbortError: 'busy' };
@@ -26,7 +28,7 @@ export function useSession({ version, onDone }) {
   useEffect(() => stop, [stop]);
 
   // set: which combos. record: keep a video. hear: listen for the punches too. voice: man or woman. camera: which webcam, or nothing for the usual one. keep: carry on with what the coach already learned.
-  const start = useCallback(async ({ set, record, hear, voice, camera, keep }) => {
+  const start = useCallback(async ({ set, record, hear, voice, camera, keep, angle, calibrate, lead }) => {
     stop(); const s = (on.current = { over: false, set, record, sound: new Sound() }); setView({ at: 'camera' });
     try {
       s.sound.wake(); // the browser allows sound because he has just pressed a button
@@ -47,6 +49,11 @@ export function useSession({ version, onDone }) {
       const hooks = { say: (l) => s.sound.say(l), sound: (l) => s.sound.play(l) };
       const seconds = Number(new URLSearchParams(location.search).get('seconds')) || undefined; // a shorter round, for the tests
       if (keep?.lead) { s.coach = keep; Object.assign(keep, hooks, { set }); keep.again(); keep.t = keep.seenAt = null; } else s.coach = new Coach({ taught, set, seconds, ...hooks }); s.coach.ear = hear ? s.ear : null;
+      const device=track.getSettings().deviceId;
+      s.steady=new Steady();
+      if (calibrate) s.setup=new Calibration(angle,lead,device,hooks.say);
+      const profile=readProfile(angle);
+      if (!calibrate && profile && profile.camera===device && profile.lead===lead) s.coach.profile=profile;
       s.frames = []; s.shots = []; s.small = Object.assign(document.createElement('canvas'), { width: 360, height: Math.round((360 * v.videoHeight) / v.videoWidth) }); s.pen = s.small.getContext('2d'); s.ticks = [];
       s.took = { track: [], rest: [], late: [] }; s.boxes = []; s.coach.gloveFinder ??= new Gloves();
       patch({ at: 'on', size: [v.videoWidth, v.videoHeight] }); loop(s, v);
@@ -72,8 +79,28 @@ export function useSession({ version, onDone }) {
     };
     // What to make of a picture. This comes a moment after it, always in order.
     const think = (now, t, body, small, picture, W, H) => {
-      const seen = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag); // what gets drawn: hands where the gloves are
+      const detected = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag);
+      const seen = s.steady.apply(t,body?.p,detected);
+      if (s.coach.step!=='round') {
+        const level=light(small);
+        if (level!=null) s.light=level;
+        s.quality={left:body?.p[15][2]>.45,right:body?.p[16][2]>.45,
+          gloves:s.coach.gloveFinder.ready,light:s.light,profile:s.coach.profile?.angle};
+      }
+      if (s.setup) {
+        const a=s.setup;
+        a.add(t,body);
+        s.ticks.push(now); if (s.ticks.length>40) s.ticks.shift();
+        if (now-shown>100) {
+          shown=now;
+          patch({step:'calibrate',instruction:a.instruction,warn:a.warn,complete:a.step===12,
+            progress:a.step,quality:s.quality,perSecond:rate(s.ticks),fps:filmed(s)});
+        }
+        return seen;
+      }
       if (s.ending) return seen; // the last bell is still ringing
+      // The round and replay use capture time, including when inference finishes late.
+      s.sound.capture=t;
       const before = s.coach.step; s.coach.picture(t, body, W, H, small, seen); const c = s.coach;
       if (c.step === 'count' && s.record && !s.film) { try { s.film = new Recorder(s.stream, s.sound); } catch (e) { console.warn(e); s.film = { stop: async () => null }; } }
       const box = boxed(c.watcher, s.eyes.size);
@@ -85,7 +112,7 @@ export function useSession({ version, onDone }) {
         if (!s.film?.rec && t - lastShot > 0.062) { // little pictures for the replay, when there is no video to play
           lastShot = t; s.pen.drawImage(picture, 0, 0, s.small.width, s.small.height); const shot = { t, p: seen?.map((q) => [q[0] / W, q[1] / H, q[2]]) }; s.shots.push(shot); s.small.toBlob((b) => { shot.pic = b; }, 'image/jpeg', 0.7); }
       }
-      if (now - shown > 60 || c.step !== before) { shown = now; patch({ step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, chin: chinLine(c), form: formScore(c.calls), filming: !!s.film?.rec, bag: box, hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), camera: filmed(s) }); }
+      if (now - shown > 60 || c.step !== before) { shown = now; patch({ quality:s.quality, step: c.step, tip: c.tip, checks: { ...c.checks }, lead: c.lead, countdown: c.countdown, left: c.left, lost: c.lost, chin: chinLine(c), form: formScore(c.calls), filming: !!s.film?.rec, bag: box, hears: !!(s.mic && (s.ear.trusted || s.ear.leads)), call: c.now ? { ...c.now } : null, count: c.calls.length, ticks: c.calls.filter((x) => x.ok).length, perSecond: rate(s.ticks), fps: filmed(s) }); }
       if (c.step === 'done') { s.ending = true; finish(s, v); }
       return seen;
     };
@@ -101,10 +128,15 @@ export function useSession({ version, onDone }) {
     const c = s.coach, round = { id: String(s.id), at: s.id, version, set: Array.isArray(s.set) ? 'custom' : s.set, seconds: c.seconds, lead: c.lead, bag: c.bag, sure: c.sure, arm: c.limbs.size, chin: c.form.line, guard: c.form.hand, size: [v.videoWidth, v.videoHeight], tracker: `${s.eyes.way.join(' ')}${s.eyes.pool.length > 1 ? ' x2' : ''}`, perSecond: rate(s.ticks), camera: filmed(s), took: Object.fromEntries(Object.entries(s.took).map(([k, l]) => [k, Math.round(median(l.slice(-600)))])), watched: c.calls.some((x) => x.by === 'bag') ? 'bag' : 'arms', heard: !s.mic ? 'no microphone' : s.ear.trusted || s.ear.leads ? 'yes' : 'not sure enough', calls: c.calls.map((x) => ({ ...x, at: +(x.at - s.zero).toFixed(2) })), checked: {} };
     const shots = s.shots.map((x) => ({ ...x, t: x.t - s.zero })), points = { id: round.id, frames: s.frames, boxes: s.boxes, loud: s.loud };
     await new Promise((r) => setTimeout(r, 1800)); // let "Time" be heard, and the last little picture be packed
-    const film = await s.film?.stop(); shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';
+    const film = await s.film?.stop(); if (s.over) return; shots.forEach((x, i) => { x.pic = s.shots[i].pic; }); stop(); let oops = '';
     try { await saveRound(round); await savePoints(round.id, points); } catch { oops = 'This round could not be saved to disk.'; }
-    if (s.record && !oops) try { round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); round.draw = true; await saveRound(round); } catch (e) { delete round.video; delete round.draw; oops = 'The round is saved, but its video could not be.'; } // the one with the tracker on it is made afterwards, from what was saved
+    if (s.record && !oops) try { round.audioSynced = !s.film.unsynced; round.video = await saveVideo(round.id, s.film.kind, film); round.videoAt = +(s.zero - s.film.from).toFixed(3); round.draw = true; await saveRound(round); } catch (e) { delete round.video; delete round.draw; oops = 'The round is saved, but its video could not be.'; } // the one with the tracker on it is made afterwards, from what was saved
+    if (!oops && s.film?.unsynced) oops='Saved the original recording. Audio timing could not be corrected on this PC.';
     done.current({ round, shots: round.video ? null : shots, points, coach: c, oops });
   }
-  return { view, video, lines, start, stop };
+  const saveProfile=()=>{
+    try { return on.current?.setup?.save(); }
+    catch { patch({saveError:'Could not save on this device. Check local storage.'}); return false; }
+  };
+  return { view, video, lines, start, stop, saveProfile, retryStep:()=>on.current?.setup?.retry() };
 }

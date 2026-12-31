@@ -1,4 +1,5 @@
 // Draws the tracker onto a video that already exists. Goes through the file picture by picture, so none is skipped on a slow PC.
+import { Steady } from '../model/steady.js';
 import { callAt } from '../model/calls.js';
 import { bodyAt, boxAt } from '../model/frames.js';
 import { changeRound, saveOther, saveVideo } from '../model/store.js';
@@ -22,7 +23,7 @@ export async function drawOnVideo({ file, round, points, canvas, onPercent, sign
     const track = await input.getPrimaryVideoTrack().catch(() => null); check(); if (!track || !(await track.canDecode())) throw new Error(cannot);
     const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), k = Math.min(1, BIGGEST / Math.max(w, h)), even = (x) => Math.max(2, Math.round((x * k) / 2) * 2), W = even(w), H = even(h);
     canvas.width = W; canvas.height = H; const g = canvas.getContext('2d', { alpha: false }); await tracker?.start(canvas, true); check();
-    let all = 0, found = 0; const gloves = new Gloves(); gloves.arm = round?.arm || null; const peek = smallFor(W, H); const target = new BufferTarget();
+    let all = 0, found = 0; const steady=new Steady(), gloves = new Gloves(); gloves.arm = round?.arm || null; const peek = smallFor(W, H); const target = new BufferTarget();
     work = await Conversion.init({
       input, output: new Output({ format: new Mp4OutputFormat(), target }),
       video: { codec: 'avc', quality: new Quality('high'), width: W, height: H, fit: 'fill', forceTranscode: true, allowTransformationMetadata: false,
@@ -30,7 +31,7 @@ export async function drawOnVideo({ file, round, points, canvas, onPercent, sign
           picture.draw(g, 0, 0, W, H); all++; const t = picture.timestamp - (round?.videoAt || 0), call = round ? callAt(round.calls, t) : null;
           if (!tracker) { const k = [W / round.size[0], H / round.size[1]], p = bodyAt(points.frames, t)?.map(([x, y, q]) => [x * k[0], y * k[1], q]); if (p) found++; overlay(g, W, H, p, round.lead, call, boxAt(points.boxes, t), round.chin, speed(round)); return canvas; }
           const body = tracker.look(canvas, picture.timestamp * 1000, W, H); if (body) found++;
-          overlay(g, W, H, dressed(gloves, shrink(peek, canvas), body?.p, W, H, round?.bag), round?.lead || 'L', call, null, round?.chin); return canvas;
+          overlay(g, W, H, steady.apply(t,body?.p,dressed(gloves, shrink(peek, canvas), body?.p, W, H, round?.bag)), round?.lead || 'L', call, null, round?.chin); return canvas;
         } },
     });
     check(); if (!work.isValid || !work.utilizedTracks.some((t) => t.isVideoTrack())) throw new Error(cannot);
