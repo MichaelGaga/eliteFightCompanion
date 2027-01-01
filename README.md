@@ -22,7 +22,7 @@ You can also pick any video you already have, and get a copy with the tracker dr
 - **Gloves.** `web/src/model/gloves.js` learns the look of your gloves from arms that are raised or hanging, and finds them again when your hands are up at your face. This is for the dots you see.
 - **Form.** `web/src/model/form.js` checks your chin and your guard after each combo, against the guard you showed it at the start. The chin is how far your nose sits above your shoulders. A hand counts as low only when both the body tracker and the glove finder put it there. It never changes a tick.
 - **Coach.** `web/src/model/coach.js` checks you are in view and side on, learns how long your arms are and what your guard looks like (stretch, then guard up with the chin down), learns which hand leads from three jabs and three crosses, then runs the round.
-- **Combos.** They are all in `web/src/model/combos.json`. The voice is recorded from that same list when the app is built.
+- **Combos.** They are all in `web/src/model/combos.json`. Punch names and numbers come from `web/public/calls`. Both AI-generated coaching voices are bundled in `web/public/say` for offline playback.
 - **Drawing on a video.** `web/src/hooks/onVideo.js` reads the file picture by picture with [Mediabunny](https://mediabunny.dev), tracks each one, and writes a new MP4.
 - **Program.** A small Go server (`server/`) shows the app in its own window and keeps your rounds in `%APPDATA%\EliteFight\rounds` and your videos in `Videos\Elite Fight`. It answers your PC only.
 
@@ -38,7 +38,7 @@ Videos stay on your PC. The microphone only measures how loud the room is, on yo
 
 ## Build it
 
-`./build.sh` on Linux, with Node 22, Go, go-winres, NSIS, piper-tts and faster-whisper. GitHub does this on every push, plays two whole rounds against a recorded boxer in real Edge, installs, updates and uninstalls on a real Windows PC, and puts new versions on Latest.
+`./build.sh` on Linux, with Node 22, Go, go-winres, NSIS and Python 3. GitHub does this on every push, plays two whole rounds against a recorded boxer in real Edge, installs, updates and uninstalls on a real Windows PC, and puts new versions on Latest.
 
 To release: change `server/version.txt` and `release-notes.md`, then push to main.
 
@@ -47,4 +47,3 @@ To release: change `server/version.txt` and `release-notes.md`, then push to mai
 - [MediaPipe](https://github.com/google-ai-edge/mediapipe) Pose Landmarker, Apache 2.0 (`web/public/track`)
 - The CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), whose recorded boxers taught the judge and star in the tests. It has few hooks and no clear uppercuts, so for those the boxers' arms were given a made-up path
 - [MakeHuman](http://www.makehumancommunity.org)'s CC0 body, which those recordings move
-- [Piper](https://github.com/OHF-Voice/piper1-gpl), which records the voices when the app is built, and [faster-whisper](https://github.com/SYSTRAN/faster-whisper), which listens to every line to check it can be made out

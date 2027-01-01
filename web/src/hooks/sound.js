@@ -1,4 +1,4 @@
-// Punch calls are bundled MP3s and coaching prompts are generated at build time, so it is instant and works with no internet. Bell, beeps and ticks are made here.
+// Punch recordings and coaching prompts are bundled for offline playback.
 import prompts from '../model/calibration.json' with { type: 'json' };
 import { PUNCH } from '../model/calls.js';
 

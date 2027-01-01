@@ -47,3 +47,22 @@ test('recorded strike names and numbers load with the selected coaching prompts'
     assert.equal(sound.voice.ready, who === 'woman' ? '/say/woman/ready.wav' : '/say/man/ready.wav');
   }
 });
+
+test('both offline coaches include every training and calibration prompt', async t => {
+  const { readFile } = await import('node:fs/promises');
+  t.mock.method(globalThis, 'fetch', async url => {
+    const data = await readFile(new URL('../web/public' + url, import.meta.url));
+    if (url.endsWith('.wav')) {
+      assert.equal(data.toString('ascii', 8, 12), 'WAVE');
+      assert.ok(data.length > 4800);
+    }
+    return { ok: true, arrayBuffer: async () => data };
+  });
+  for (const who of ['man', 'woman', 'numbers']) {
+    const sound = Object.assign(Object.create(Sound.prototype), {
+      voice: {}, ctx: { decodeAudioData: async data => data }
+    });
+    await sound.load(who);
+    await sound.load(who, true);
+  }
+});

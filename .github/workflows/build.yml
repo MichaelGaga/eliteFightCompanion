@@ -21,10 +21,9 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: actions/setup-go@v5
         with: { go-version: stable, cache-dependency-path: server/go.sum }
-      - name: Get the installer maker, the voice and the icon tool
+      - name: Get the installer maker and the icon tool
         run: |
           sudo apt-get update -q && sudo apt-get install -yq nsis
-          python3 -m pip install --break-system-packages -q piper-tts faster-whisper numpy
           go install github.com/tc-hib/go-winres@v0.3.3
       - name: Check custom rounds
         run: node --test tests/custom.mjs tests/calibration.mjs tests/guard.mjs

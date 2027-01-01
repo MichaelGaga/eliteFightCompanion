@@ -1,5 +1,10 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.14.4
+
+- **New coaching voices.** Choose Man or Woman to hear the new setup, calibration and round prompts. Both voices work offline.
+- **Punch calls.** Strike names and numbers use trimmed recordings at 1.2x speed. Choose Numbers to hear calls 1 through 6 with the male coach.
+
 New in 0.14.3
 
 - **Live glove tracking.** When a cross hides the other arm, the tracker marks the obscured glove as estimated and keeps it from changing your learned guard. A returning glove can catch up immediately.
