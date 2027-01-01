@@ -1,3 +1,4 @@
+import { Straight, separateGloves } from './straight.js';
 import prompts from './calibration.json' with { type: 'json' };
 import { median, torso } from './judge.js';
 import { Arms } from './arms.js';
@@ -46,7 +47,7 @@ export class Calibration {
     this.retry();
   }
   retry() {
-    this.samples = []; this.arms.start(); this.peak = null; this.home = null;
+    this.low=0; this.straight=null; this.anchor=null; this.outAt=null; this.samples = []; this.arms.start(); this.peak = null; this.home = null;
     this.away=0; this.started = null; this.warn = ''; this.last = null;
   }
   advance(t) {
@@ -61,7 +62,7 @@ export class Calibration {
     const move=moves[this.step];
     const line=this.step===-2 ? 'cal-start' : this.step===-1 ? 'cal-'+this.profile.angle : 'cal-'+move.speed+'-'+move.k;
     this.after=t+(this.say(line)||0)+.2;
-    this.pending=false;
+    this.straight=null; this.home=null; this.pending=false;
     this.issue=null;
     this.beepDue=!!move;
     this.remind=this.after+8;
@@ -71,6 +72,15 @@ export class Calibration {
     this.after=t+(this.say(line)||0)+.25;
     this.pending=true;
     this.issue=null;
+  }
+  get target() {
+    const move=moves[this.step];
+    if (!move) return null;
+    return (PUNCH[move.k].hand==='lead')===(this.profile.lead==='L') ? 15 : 16;
+  }
+  overlay(t,body,detected) {
+    if (!this.target || !body || !detected) return detected;
+    return separateGloves(this,t,body.p,detected,this.target);
   }
   get instruction() {
     if (this.step === -2) return ['Face the camera', 'Stretch both arms out to the sides at shoulder height. Hold for a second.'];
@@ -90,7 +100,7 @@ export class Calibration {
     const line=this.problem;
     if (line!==this.issue) { this.issue=line; this.since=t; }
     if (line && (line==='cal-retry' || t-this.since>=1.2)) return this.correction(t,line);
-    if (t>=this.remind && this.started===null) this.prompt(t);
+    if (t>=this.remind && this.started===null && this.straight?.phase!=='return') this.prompt(t);
   }
   warnAbout(code) {
     this.problem=code;
@@ -126,25 +136,54 @@ export class Calibration {
       profile.chin=this.form.chin; profile.hand=this.form.hand;
       return this.advance(t);
     }
-    const {k,speed}=moves[this.step], left=(PUNCH[k].hand==='lead')===(profile.lead==='L');
-    const i=left?15:16, hand=left?'L':'R', wrist=offset(p,i,T);
+    const {k,speed}=moves[this.step], i=this.target;
+    const wrist=offset(p,i,T);
+    if (PUNCH[k].kind==='straight') {
+      this.straight ??= new Straight(i,profile.angle);
+      const sample=this.straight.add(t,body);
+      if (sample) {
+        profile.motion[k] ??= {};
+        profile.motion[k][speed]=sample;
+        return this.advance(t);
+      }
+      if (this.straight.phase==='guard') this.warnAbout('cal-home');
+      else if (this.straight.phase==='return') this.warn='Back to guard';
+      else if (p[i][2]<.18) this.warnAbout('cal-wrist');
+      return;
+    }
     if (p[i][2]<.35) { this.warnAbout('cal-wrist'); return; }
-    const d=Math.hypot(distance(wrist,profile.guard[hand]),depth(body,i)-profile.depth[hand]);
-    if (this.home===null) {
-      if (d<.32) this.home=t;
+    // Curved punches start at today's guard. A hook sweeps across at
+    // shoulder level. An uppercut rises from a lower chamber. Reject a
+    // dropped hand, a straight reach or a depth spike on its own.
+    const z=depth(body,i), near=distance(p[i],p[0])<.55*T && wrist[1]<.26;
+    if (!this.home) {
+      if (near) this.home={wrist,z,turn};
       else this.warnAbout('cal-home');
       return;
     }
-    if (this.started===null && d>.22) this.started=t;
+    const {home}=this, dx=Math.abs(wrist[0]-home.wrist[0]);
+    const dz=Math.min(.7,Math.abs(z-home.z)), dy=wrist[1]-home.wrist[1];
+    const d=Math.hypot(dx,dy,.55*dz);
+    if (this.started===null && d>.2) this.started=t;
     if (this.started===null) return;
     if (t-this.started>4) { this.retry(); this.warnAbout('cal-retry'); return; }
-    if (d>.3) this.away++;
-    if (!this.peak || d>this.peak.d) this.peak={d,t,reach:distance(p[i],p[i-4])/T,rotation:turn-profile.turn};
-    if (d>.26 || t-this.started<.12) return;
-    if (this.peak.d<.38 || this.away<2) { this.retry(); this.warnAbout('cal-retry'); return; }
+    const reach=distance(p[i],p[i-4])/T, rotation=turn-home.turn;
+    const elbow=[(p[i-2][0]-p[i-4][0])/T,(p[i-2][1]-p[i-4][1])/T];
+    const bend=reach/Math.max(.01,Math.hypot(...elbow)+distance(elbow,wrist));
+    this.low=Math.max(this.low??0,dy);
+    const hook=PUNCH[k].kind==='hook';
+    const sweep=Math.max(dx,.75*dz);
+    const rise=this.low-dy;
+    const match=bend<.96 && p[i-2][2]>.3 && (hook
+      ? sweep>.24 && elbow[1]<.42 && wrist[1]<.28 && (dx>.14 || Math.abs(rotation)>.12)
+      : this.low>.16 && rise>.23 && elbow[1]>wrist[1] && (sweep>.12 || dy<-.12));
+    if (d>.25) this.away++;
+    if (match && (!this.peak || d>this.peak.d)) this.peak={d,t,reach,rotation,bend};
+    if (!near || d>.27 || t-this.started<.12) return;
+    if (!this.peak || this.away<2) { this.retry(); this.warnAbout('cal-retry'); return; }
     profile.motion[k] ??= {};
     profile.motion[k][speed]={extension:this.peak.d,reach:this.peak.reach,rotation:this.peak.rotation,
-      outward:this.peak.t-this.started,recovery:t-this.peak.t};
+      bend:this.peak.bend,outward:this.peak.t-this.started,recovery:t-this.peak.t};
     this.advance(t);
   }
   save() {

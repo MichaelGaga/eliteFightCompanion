@@ -4,10 +4,10 @@ import { Shrinker } from './small.js';
 import { Tracker } from './tracker.js';
 
 const tracker = new Tracker(); let peek = null;
-onmessage = async ({ data: { n, at, picture, same } }) => {
+onmessage = async ({ data: { n, at, picture, same, calibrating } }) => {
   const W = picture.displayWidth, H = picture.displayHeight;
   if (n === undefined) {
-    try { await tracker.start(picture, false, same); peek = new Shrinker(W, H); postMessage({ ready: { way: [tracker.size, tracker.by], took: tracker.took, size: peek.size } }); } catch (e) { postMessage({ failed: String(e?.message || e) }); }
+    try { await tracker.start(picture, calibrating, same); peek = new Shrinker(W, H); postMessage({ ready: { way: [tracker.size, tracker.by], took: tracker.took, size: peek.size } }); } catch (e) { postMessage({ failed: String(e?.message || e) }); }
     return picture.close();
   }
   let body, small, left = 2; const began = performance.now(), out = { n, body: null, small: null, picture, track: 0 };

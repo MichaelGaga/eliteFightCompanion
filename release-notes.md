@@ -1,5 +1,11 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.14.2
+
+- **Cross calibration.** Each jab and cross starts from your current guard. The tracker checks arm extension and the return to guard using your wrist, elbow and shoulders. A hidden glove on the opposite arm no longer needs to come back into view for the sample to finish.
+- **Glove overlap.** A hollow marker briefly shows the last known guard when the other glove is obscured. It does not count as a measured punch.
+- **Punch shapes.** Calibration looks for a sweep on hooks and a rising motion on uppercuts. Use the beeps to time each repetition. Round scoring still checks hand and order.
+
 New in 0.14.1
 
 - **Spoken calibration.** Choose your coach under Train, then open Calibration. The coach guides your reach, stance and guard, calls each punch slowly and at normal speed, and explains what to adjust. Throw one punch after each beep and return to guard.

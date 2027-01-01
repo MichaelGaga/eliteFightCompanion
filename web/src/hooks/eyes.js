@@ -8,9 +8,10 @@ const retire = (w) => { w.onmessage = ({ data }) => data.picture?.close(); setTi
 export class Eyes {
   constructor(seen) { this.seen = seen; this.pool = []; this.n = 0; this.due = 0; this.done = new Map(); this.next = null; }
   // seen({ at, body, small, picture, track }) must close the picture.
-  async start(video) {
+  async start(video, calibrating=false) {
+    this.calibrating=calibrating;
     const one = await this.open(video); if (this.over) return; Object.assign(this, { way: one.way, took: one.took, size: one.size, each: 1000 / one.took }); this.pool = [one];
-    if (one.took < 13 || (navigator.hardwareConcurrency || 4) < 4) return; // quick enough for a camera at 60, or no room for a second
+    if (calibrating || one.took < 13 || (navigator.hardwareConcurrency || 4) < 4) return; // quick enough for a camera at 60, or no room for a second
     const two = await this.open(video, one.way).catch((e) => console.warn('second tracker', e)); if (!two || this.over) return;
     const alone = await this.race([one], video), both = await this.race([one, two], video); this.each = Math.max(alone, both);
     if (both > alone * LEAST) this.pool.push(two); else retire(two.worker);
@@ -18,7 +19,7 @@ export class Eyes {
   open(video, same) {
     return new Promise((yes, no) => {
       const one = { worker: new Worker(new URL('./eye.js', import.meta.url)) }, picture = new VideoFrame(video, { timestamp: 0 }); (this.all ??= []).push(one.worker);
-      one.worker.onerror = (e) => no(new Error(e.message || 'The body tracker could not start')); one.worker.onmessage = ({ data }) => (data.ready ? yes(Object.assign(one, data.ready)) : no(new Error(data.failed))); one.worker.postMessage({ picture, same }, [picture]);
+      one.worker.onerror = (e) => no(new Error(e.message || 'The body tracker could not start')); one.worker.onmessage = ({ data }) => (data.ready ? yes(Object.assign(one, data.ready)) : no(new Error(data.failed))); one.worker.postMessage({ picture, same, calibrating:this.calibrating }, [picture]);
     });
   }
   // Pictures a second with these ones working side by side.

@@ -42,7 +42,7 @@ export function useSession({ version, onDone }) {
         patch({ hear: 'asking' }); const mic = await listen(s.sound, s.ear, track.getSettings().deviceId, (t, e) => { if (s.coach?.step === 'round' && s.zero) s.loud.push([Math.round((t - s.zero) * 1000), ...e.map((x) => Math.round(10 * Math.log10(x + 1e-10)))]); });
         if (s.over) return mic.stop(); s.mic = mic; patch({ hear: 'on' });
       })().catch((e) => { console.warn('microphone', e.name, e.message); if (!s.over) patch({ hear: 'off' }); });
-      s.eyes = new Eyes((x) => s.saw?.(x)); await Promise.all([s.sound.load(voice,calibrate), s.eyes.start(v), Promise.race([ears, new Promise((r) => setTimeout(r, 20000))])]); if (s.over) return s.eyes.close();
+      s.eyes = new Eyes((x) => s.saw?.(x)); await Promise.all([s.sound.load(voice,calibrate), s.eyes.start(v,calibrate), Promise.race([ears, new Promise((r) => setTimeout(r, 20000))])]); if (s.over) return s.eyes.close();
       if (s.eyes.wasted && track.getSettings().frameRate > 31) await track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }).catch(() => {}); // twice the pictures it can look at would only slow it down
       track.onended = () => { if (!s.over) { stop(); setView({ at: 'trouble', why: 'gone' }); } };
       s.lock = await navigator.wakeLock?.request('screen').catch(() => null);
@@ -79,7 +79,8 @@ export function useSession({ version, onDone }) {
     };
     // What to make of a picture. This comes a moment after it, always in order.
     const think = (now, t, body, small, picture, W, H) => {
-      const detected = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag);
+      let detected = dressed(s.coach.gloveFinder, small, body?.p, W, H, s.coach.bag);
+      if (s.setup) detected=s.setup.overlay(t,body,detected);
       const seen = s.steady.apply(t,body?.p,detected);
       if (s.coach.step!=='round') {
         const level=light(small);

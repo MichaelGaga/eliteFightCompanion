@@ -34,7 +34,15 @@ test('calibration requires visibility, measures both tempos, saves by angle',()=
     let t=36;
     for(const punch of Object.values(PUNCH)) for(const duration of [.6,.25]){
       const i=punch.hand==='lead'?16:15;
-      a.add(t,{p});p[i][0]+=60;a.add(t+.1,{p});a.add(t+.1+duration/2,{p});p[i][0]-=60;a.add(t+.1+duration,{p});t+=3;
+      const sign=i===15?-1:1, x=p[i][0];
+      a.add(t,{p});
+      if (punch.kind==='straight') p[i][0]+=sign*80;
+      if (punch.kind==='hook') { p[i]=[x+sign*45,70,1]; p[i-2]=[x+sign*52,113,1]; }
+      if (punch.kind==='uppercut') { p[i]=[x+sign*26,126,1]; p[i-2]=[x+sign*12,140,1]; }
+      a.add(t+.1,{p});
+      if (punch.kind==='uppercut') p[i]=[x+sign*36,74,1];
+      a.add(t+.1+duration/2,{p});p[i]=[x,85,1];
+      a.add(t+.1+duration,{p});a.add(t+.2+duration,{p});t+=3;
     }
     assert.equal(said[0],'cal-start');
     assert.ok(said.includes('cal-arms'));
@@ -77,4 +85,32 @@ test('a failed save is announced and can be retried',()=>{
   globalThis.localStorage={setItem(){}};
   assert.ok(a.save());
   assert.deepEqual(cues,['cal-error','cal-done']);
+});
+test('cross calibration ignores a lost lead hand and rejects one-frame spikes',()=>{
+  for(const lead of ['L','R']) {
+    const a=new Calibration('side',lead,'cam',()=>0),p=stance(),i=lead==='L'?16:15,j=31-i;
+    const sign=i===16?1:-1,x=p[i-4][0];
+    a.step=2;
+    p[i]=[x,85,1]; p[j]=[p[j-4][0],85,1];
+    a.add(0,{p});a.add(.3,{p});
+    p[i]=[x+sign*85,100,.28];p[j]=[x+sign*85,100,.1];
+    a.add(.4,{p});
+    p[i]=[x,85,1];a.add(.5,{p});a.add(.6,{p});
+    assert.equal(a.step,2);
+    p[i]=[x+sign*85,100,.28];p[j]=[x,210,.05];
+    a.add(1,{p});a.add(1.1,{p});
+    assert.equal(a.step,2);
+    p[i]=[x,85,1];a.add(1.3,{p});a.add(1.4,{p});
+    assert.equal(a.step,3);
+    assert.ok(a.profile.motion.cross.slow.shape>.6);
+  }
+});
+
+test('a lead-hand jab alone cannot complete a rear cross',()=>{
+  const a=new Calibration('side','L','cam',()=>0),p=stance();
+  a.step=2; p[16]=[220,85,1];p[15]=[180,85,1];
+  a.add(0,{p});a.add(.3,{p});
+  p[15]=[95,100,1];a.add(.5,{p});a.add(.6,{p});
+  p[15]=[180,85,1];a.add(.8,{p});a.add(1,{p});
+  assert.equal(a.step,2);
 });
