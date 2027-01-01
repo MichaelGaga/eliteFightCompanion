@@ -32,3 +32,18 @@ test('custom speech schedules each strike and interrupts pending clips', () => {
   sound.say('lupper');
   assert.equal(stopped, 3);
 });
+
+test('recorded strike names and numbers load with the selected coaching prompts', async t => {
+  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, arrayBuffer: async () => url }));
+  for (const who of ['man', 'woman', 'numbers']) {
+    const sound = Object.assign(Object.create(Sound.prototype), {
+      voice: {}, ctx: { decodeAudioData: async url => url }
+    });
+    await sound.load(who);
+    for (const [key, punch] of Object.entries(PUNCH)) {
+      assert.equal(sound.voice[key], `/calls/${who === 'numbers' ? punch.number : key}.mp3`);
+    }
+    assert.equal(sound.voice['jab jab'], who === 'numbers' ? undefined : '/calls/jab-jab.mp3');
+    assert.equal(sound.voice.ready, who === 'woman' ? '/say/woman/ready.wav' : '/say/man/ready.wav');
+  }
+});

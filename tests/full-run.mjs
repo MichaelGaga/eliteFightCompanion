@@ -35,7 +35,7 @@ try {
   await nav.getByText('My rounds').click(); await see('Your rounds');
   await nav.getByText('Train',{exact:true}).click();
   await page.getByRole('radio',{name:'Full mix'}).click();
-  const spoke = page.waitForResponse((r) => r.url().endsWith('/say/woman/jab-cross.wav') && r.ok()); await page.getByRole('radio', { name: 'Woman' }).click(); await spoke; if (!mirror) await page.getByRole('radio', { name: 'Man', exact: true }).click(); ok('a man or a woman, and each can be heard first', await page.getByRole('radio', { name: mirror ? 'Woman' : 'Man', exact: true }).getAttribute('aria-checked') === 'true');
+  const spoke = page.waitForResponse((r) => r.url().endsWith('/say/woman/ready.wav') && r.ok()); await page.getByRole('radio', { name: 'Woman' }).click(); await spoke; if (!mirror) await page.getByRole('radio', { name: 'Man', exact: true }).click(); ok('a man or a woman, and each can be heard first', await page.getByRole('radio', { name: mirror ? 'Woman' : 'Man', exact: true }).getAttribute('aria-checked') === 'true');
   if (process.env.SET) await page.getByRole('radio', { name: process.env.SET, exact: true }).click(); ok('recording is on', await page.getByRole('switch', { name: 'Record' }).getAttribute('aria-checked') === 'true');
   await page.getByRole('button', { name: 'Start the round' }).click();
   await see('Arms out straight', 90000); await snap('2a-stretch'); await fits('stretch'); await see('Guard up, chin down', 25000); await snap('2b-bend'); await see('Throw 3 jabs', 25000); ok('knows how long his arms are', await page.locator('.checkRow.ok', { hasText: /Arms out|Guard up/ }).count() === 2); await snap('2-learning'); await fits('learning');

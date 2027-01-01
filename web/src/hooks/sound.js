@@ -1,14 +1,18 @@
-// The voice is recorded when the app is built, so it is instant and works with no internet. Bell, beeps and ticks are made here.
+// Punch calls are bundled MP3s and coaching prompts are generated at build time, so it is instant and works with no internet. Bell, beeps and ticks are made here.
 import prompts from '../model/calibration.json' with { type: 'json' };
-import { PUNCH, SETS, combosIn } from '../model/calls.js';
+import { PUNCH } from '../model/calls.js';
 
-export const LINES = [...new Set([...Object.keys(PUNCH), ...Object.keys(SETS).flatMap(combosIn)]), 'back', 'closer', 'side', 'stretch', 'bend', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time', 'chin', 'hands', 'both'];
-export const VOICES = { man: 'Man', woman: 'Woman' };
-const file = (who, line) => `/say/${VOICES[who] ? who : 'man'}/${line.replaceAll(' ', '-')}.wav`;
-let sample; export const hearVoice = (who) => { sample?.pause(); sample = new Audio(file(who, 'jab cross')); sample.play().catch(() => {}); };
+export const LINES = [...Object.keys(PUNCH), 'jab jab', 'back', 'closer', 'side', 'stretch', 'bend', 'jabs', 'crosses', 'redo', 'gloves', 'ready', 'lost', 'time', 'chin', 'hands', 'both'];
+export const VOICES = { man: 'Man', woman: 'Woman', numbers: 'Numbers' };
+const file = (who, line) => {
+  if (Object.hasOwn(PUNCH, line)) return `/calls/${who === 'numbers' ? PUNCH[line].number : line}.mp3`;
+  if (line === 'jab jab') return '/calls/jab-jab.mp3';
+  return `/say/${who === 'woman' ? 'woman' : 'man'}/${line}.wav`;
+};
+let sample; export const hearVoice = (who) => { sample?.pause(); sample = new Audio(file(who, who === 'numbers' ? 'jab' : 'ready')); sample.play().catch(() => {}); };
 export class Sound {
   constructor() { this.ctx = new AudioContext(); this.out = this.ctx.createGain(); this.out.connect(this.ctx.destination); this.voice = {}; this.playing = []; }
-  async load(who, calibrate=false) { await Promise.all((calibrate ? Object.keys(prompts) : LINES).map(async (k) => { const r = await fetch(file(who, k)); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
+  async load(who, calibrate=false) { await Promise.all((calibrate ? Object.keys(prompts) : LINES.filter(k => who !== 'numbers' || k !== 'jab jab')).map(async (k) => { const r = await fetch(file(who, k)); if (!r.ok) throw new Error('The voice is missing'); this.voice[k] = await this.ctx.decodeAudioData(await r.arrayBuffer()); })); }
   wake() { return this.ctx.resume(); }
   say(line) { // answers how long it takes to say
     const clips = this.voice[line] ? [this.voice[line]] : line.split(' ').map(k => this.voice[k]);

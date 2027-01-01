@@ -22,7 +22,7 @@ import (
 var distFiles embed.FS
 
 func init() { // a PC can have these set wrongly, and then the window stays empty
-	for end, kind := range map[string]string{".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".wav": "audio/wav", ".mp4": "video/mp4", ".webm": "video/webm", ".json": "application/json", ".woff2": "font/woff2"} {
+	for end, kind := range map[string]string{".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".mp4": "video/mp4", ".webm": "video/webm", ".json": "application/json", ".woff2": "font/woff2"} {
 		_ = mime.AddExtensionType(end, kind)
 	}
 }
