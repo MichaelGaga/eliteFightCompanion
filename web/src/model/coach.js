@@ -46,7 +46,7 @@ export class Coach {
       this.seenAt = t; this.form.see(t, body.p, gloves);
       if (this.judge) { const now = this.judge.add(t, body.p, body.w); this.judged = [...(this.judged || []), ...now].slice(-40); this.reach.see(t, body.p); this.reach.add(now.flatMap((m) => this.punches.add(m))); }
     }
-    const was = this.onBag, small = { data: grey?.data, width: SMALL, height: (SMALL * H) / W, ...grey }, felt = this.watcher ? this.watcher.add(t, small.data, small.width, small.height, body && body.p.map((q) => [(q[0] * small.width) / W, (q[1] * small.height) / H]), this.judged, this.thud) : [];
+    const was = this.onBag, small = { data: grey?.data, width: SMALL, height: (SMALL * H) / W, ...grey }, felt = this.watcher ? this.watcher.add(t, small.data, small.width, small.height, body && body.p.map((q) => [(q[0] * small.width) / W, (q[1] * small.height) / H, q[2]]), this.judged, this.thud) : [];
     if (this.reach) { this.arms = this.reach.got(t, this.straight, (at) => this.watcher.hand(at)); if (was) hits = felt; else { hits = this.arms; this.arms = null; } }
     if (this.ear && this.judge) hits = this.listen(t, hits);
     const s = body ? stand(body.p, W, H) : null;

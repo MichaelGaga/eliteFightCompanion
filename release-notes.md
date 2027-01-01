@@ -1,5 +1,10 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.14.3
+
+- **Live glove tracking.** When a cross hides the other arm, the tracker marks the obscured glove as estimated and keeps it from changing your learned guard. A returning glove can catch up immediately.
+- **Bag hits.** When the wrists overlap for several frames, the clearer arm gets more weight in deciding which hand landed. An estimated glove position cannot create a hit.
+
 New in 0.14.2
 
 - **Cross calibration.** Each jab and cross starts from your current guard. The tracker checks arm extension and the return to guard using your wrist, elbow and shoulders. A hidden glove on the opposite arm no longer needs to come back into view for the sample to finish.

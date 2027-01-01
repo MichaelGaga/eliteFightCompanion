@@ -25,7 +25,13 @@ export class Gloves {
     const lean = turn - this.rest, hidden = Math.min(reach('L'), reach('R')) > 0.5 && far(arm.L.q, arm.R.q) < T * 0.3 && Math.abs(lean) > 0.12 ? (lean < 0 ? 'L' : 'R') : null;
     for (const k of HANDS) {
       const A = arm[k], out = A.straight > 0.4 && far(A.s, A.q) > T * 0.55, was = this.now[k]; let at = found[k], seen = true;
-      if (k === hidden) at = null; else if (!at) { at = out ? [A.q[0] * 0.5 + A.glove[0] * 0.5, A.q[1] * 0.5 + A.glove[1] * 0.5] : A.q[2] > GLOVE.seen ? A.q : null; }
+      // Colour alone cannot identify which glove we see. Never teach the resting
+      // position from a lost arm, or follow the other glove through a cross.
+      const other = arm[k === 'L' ? 'R' : 'L'];
+      const lost = A.q[2] < .3 && A.e[2] < .35;
+      const merged = A.q[2] < .55 && other.q[2] > A.q[2] + .3 &&
+        (far(A.q,other.q) < .32*T || (at && far(at,other.glove) < .22*T));
+      if (k === hidden || lost || merged) { at = null; this.kept[k] = null; } else if (!at) { at = out ? [A.q[0] * 0.5 + A.glove[0] * 0.5, A.q[1] * 0.5 + A.glove[1] * 0.5] : A.q[2] > GLOVE.seen ? A.q : null; }
       if (!at) { seen = false; const from = this.guard[k] || was?.from; at = from ? [A.s[0] + from[0] * T, A.s[1] + from[1] * T] : A.q; }
       const quick = was ? Math.min(1, Math.max(0.35, far(at, was.at) / (T * 0.5))) : 1, x = was ? was.at[0] + (at[0] - was.at[0]) * quick : at[0], y = was ? was.at[1] + (at[1] - was.at[1]) * quick : at[1]; // steady when still, instant when he punches
       if (seen && Math.abs(x - A.s[0]) < T * 0.55) { const g = [(x - A.s[0]) / T, (y - A.s[1]) / T], o = this.guard[k]; this.guard[k] = o ? [o[0] * 0.8 + g[0] * 0.2, o[1] * 0.8 + g[1] * 0.2] : g; } // where this hand rests

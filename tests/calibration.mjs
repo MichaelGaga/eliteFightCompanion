@@ -114,3 +114,35 @@ test('a lead-hand jab alone cannot complete a rear cross',()=>{
   p[15]=[180,85,1];a.add(.8,{p});a.add(1,{p});
   assert.equal(a.step,2);
 });
+
+import { Gloves } from '../web/src/model/gloves.js';
+import { Bag } from '../web/src/model/bag.js';
+
+test('colour cannot move a hidden hand to the other glove or teach a new guard',()=>{
+  const gloves=new Gloves(), p=stance();
+  gloves.guard.R=[.1,-.1];
+  gloves.kept.R=[0,0];
+  p[16]=[78,100,.1]; p[14]=[125,100,.2];
+  const hidden=gloves.add(null,480,270,p,-1);
+  assert.equal(hidden.R.seen,false);
+  assert.deepEqual(hidden.R.at,[230,90]);
+  assert.deepEqual(gloves.guard.R,[.1,-.1]);
+  assert.equal(gloves.kept.R,null);
+  p[16]=[300,100,.9];p[14]=[258,100,.9];
+  assert.equal(gloves.add(null,480,270,p,-1).R.seen,true);
+});
+
+test('repeated wrist overlap favours the visible arm without moving the contact',()=>{
+  for(const side of [1,-1]){
+    const bag=new Bag(side), p=stance();
+    const active=side===1?15:16, weak=31-active;
+    p[active]=[200+100*side,100,.96];p[weak]=[200+105*side,100,.15];
+    bag.add(0,null,480,270,p);
+    assert.equal(bag.hand(0).hand,weak===15?'L':'R');
+    bag.add(.04,null,480,270,p);
+    const hit=bag.hand(.02);
+    assert.equal(hit.hand,active===15?'L':'R');
+    assert.equal(hit.front,side*p[weak][0]);
+    assert.equal(bag.hits.length,0);
+  }
+});

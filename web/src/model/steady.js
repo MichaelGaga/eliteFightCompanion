@@ -13,6 +13,12 @@ export class Steady {
       if (i > 24) return seen[i];
       const [a,b,last] = this.prev[i], d = Math.hypot(x-a,y-b)/T;
       const wrist = i===15 || i===16;
+      // A distinct returning glove can move quickly even while pose visibility
+      // is recovering. Do not drag it back towards the last hollow marker.
+      if (wrist && !last && q && p[i][2] >= .35 && p[i-2][2] >= .35) {
+        this.pending[i] = null;
+        return seen[i];
+      }
       const weak = wrist && (!q || p[i][2]<.5);
       const candidate = this.pending[i];
       const confirmed = candidate && Math.hypot(x-candidate[0],y-candidate[1]) < .28*T;

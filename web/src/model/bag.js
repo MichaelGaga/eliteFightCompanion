@@ -20,7 +20,14 @@ export class Bag {
     if (grey && this.was && this.was.length !== grey.length || this.x.length && Math.abs(t - this.x.at(-1).t) > 1) { this.was = null; this.x = []; this.done = 0; } // another camera, or a break: start from this picture
     if (p) {
       const s = Math.hypot((p[11][0] + p[12][0] - p[23][0] - p[24][0]) / 2, (p[11][1] + p[12][1] - p[23][1] - p[24][1]) / 2); this.torso = this.torso ? this.torso * 0.98 + s * 0.02 : s; this.p = p;
-      this.arms.push({ t, L: p[15][0] * this.side, R: p[16][0] * this.side, turn: (p[11][0] - p[12][0]) * this.side }); while (this.arms[0].t < t - 8) this.arms.shift();
+      // When both wrists ride the same extended arm, only the visible arm
+      // supplies reach evidence for hand selection. Keep the original contact
+      // distance and timing. Never use the display's predicted guard as a hit.
+      const L = p[15][0] * this.side, R = p[16][0] * this.side;
+      const overlap = Math.hypot(L-R, p[15][1]-p[16][1]) < .32*s &&
+        Math.max(L - this.side*p[11][0], R - this.side*p[12][0]) > .55*s;
+      const obscured = (i,j) => overlap && p[i][2] < .5 && p[j][2] > p[i][2]+.3 && p[j-2][2] > .5;
+      this.arms.push({ t, L, R, hiddenL: obscured(15,16), hiddenR: obscured(16,15), turn: (p[11][0] - p[12][0]) * this.side }); while (this.arms[0].t < t - 8) this.arms.shift();
     }
     if (!grey) return []; // this picture came without its small copy: his arms were all there was to see
     if (this.was && t - this.at1 < STEP) return []; // a faster camera: the bag is still looked at 30 times a second, while his hands get every picture
@@ -97,7 +104,13 @@ export class Bag {
   hand(t) {
     const near = this.arms.filter((a) => a.t > t - 0.17 && a.t < t + 0.14); if (!near.length) return null;
     const T = this.torso, L = Math.max(...near.map((a) => a.L)), R = Math.max(...near.map((a) => a.R)), close = this.arms.filter((a) => Math.abs(a.t - t) < 0.08), rest = mid(this.arms.map((a) => a.turn));
-    const said = this.judged.filter((m) => Math.abs(m.t - t) < 0.13), most = (h) => Math.max(0, ...said.map((m) => m[h])), lean = (L - R + this.rule.turn * (close.length ? close.reduce((s, a) => s + a.turn, 0) / close.length - rest : 0)) / T + this.rule.judge * (most('L') - most('R'));
+    const visibleReach = (h, peak) => {
+      const clear = near.filter(a => !a['hidden'+h]);
+      // Require repeated overlap. One bad frame cannot change a verdict.
+      if (near.length - clear.length < 2) return peak;
+      return Math.max(peak - .35*T, ...clear.map(a => a[h]));
+    };
+    const said = this.judged.filter((m) => Math.abs(m.t - t) < 0.13), most = (h) => Math.max(0, ...said.map((m) => m[h])), lean = (visibleReach('L',L) - visibleReach('R',R) + this.rule.turn * (close.length ? close.reduce((s, a) => s + a.turn, 0) / close.length - rest : 0)) / T + this.rule.judge * (most('L') - most('R'));
     return { hand: lean > 0 ? 'L' : 'R', t, p: 1, either: Math.abs(lean) < this.rule.even || (most('L') - most('R')) * Math.sign(lean) < this.rule.agree, front: Math.max(L, R) };
   }
   who(t, gain, jolt, heard) {
