@@ -45,7 +45,7 @@ export function Home({ page, navigate, handsUp, onHandsUp, angle, onAngle, lead,
     <Button look="line" icon="film" onClick={onPick}>Add the tracker to a video</Button></main>;
   if (page==='Calibration') return <main className="home">{heading('Fighter profile','Calibration',back)}
     <div className="desk"><Card className="profileBox"><h2>Camera and stance</h2>
-        <p>Save one stance per view on this device. Face the camera first, then turn to the selected angle for your guard and punches. Keep the camera beside the bag for scored rounds.</p>
+        <p>Follow the voice prompts. Each punch starts on the beep. Completing calibration automatically saves or replaces this view on this device. Face the camera first, then turn to the selected angle for your guard and punches. Keep the camera beside the bag for scored rounds.</p>
         <div className="sets" aria-label="Camera angle">{Object.entries(angles).map(([id,name])=>
           <button key={id} aria-pressed={angle===id} className={angle===id?'on':''} onClick={()=>onAngle(id)}>{name}</button>)}</div>
         <div className="sets">{['L','R'].map(h=><button key={h} aria-pressed={lead===h} className={lead===h?'on':''} onClick={()=>onLead(h)}>{h==='L'?'Orthodox · left leads':'Southpaw · right leads'}</button>)}</div>

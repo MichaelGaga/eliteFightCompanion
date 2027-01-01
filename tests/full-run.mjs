@@ -83,5 +83,13 @@ try {
   await page.getByRole('button', { name: /Watch the round/ }).first().click(); await page.locator('.film video').waitFor(); await page.waitForTimeout(1500); ok('an old round can be watched again', await page.evaluate(() => { const v = document.querySelector('.film video'); return v.currentTime > 0.5 && !v.error; }) && await page.getByText(/You agreed with \d+%/).isVisible()); await snap('9-watch'); await fits('watch'); await page.getByRole('button', { name: 'Home' }).first().click(); await see('Your rounds');
   await page.getByRole('button', { name: 'Check for updates' }).click(); await page.locator('.update').waitFor({ timeout: 15000 }); ok('looks for updates when asked', true);
   await page.getByRole('button', { name: /Delete the round/ }).first().click(); await page.getByRole('button', { name: 'Delete', exact: true }).click(); await see('None yet'); ok('deleting a round takes both videos too', !fs.existsSync(file) && !fs.existsSync(film) && !fs.existsSync(two));
+  await nav.getByText('Calibration').click();
+  const voice = mirror ? 'woman' : 'man';
+  const prompt = page.waitForResponse(r=>r.url().endsWith('/say/'+voice+'/cal-start.wav') && r.ok(),{timeout:60000});
+  await page.getByRole('button',{name:'Calibrate now'}).click();
+  await prompt;
+  await page.waitForFunction(()=>window.boxer.log.some(([,line])=>line==='cal-start'),null,{timeout:60000});
+  ok('calibration speaks with the selected coach',true,voice);
+  await page.getByRole('button',{name:'Stop',exact:true}).click();
 } catch (e) { ok('ran to the end: ' + e.message.split('\n')[0], false); await snap('failed').catch(() => {}); console.log(await page.evaluate(() => JSON.stringify(window.boxer?.log)).catch(() => '')); }
 ok('nothing left this PC', !outside.length, outside.join(' ')); ok('no errors in the page', !errors.length, errors.join(' | ')); await browser.close(); console.log(bad ? `${bad} FAILED` : 'ALL PASSED'); process.exit(bad ? 1 : 0);

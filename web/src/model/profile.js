@@ -1,3 +1,4 @@
+import prompts from './calibration.json' with { type: 'json' };
 import { median, torso } from './judge.js';
 import { Arms } from './arms.js';
 import { PUNCH } from './calls.js';
@@ -33,9 +34,12 @@ export function light(small) {
 
 // All measurements are relative to torso length. Only the summaries stay on disk.
 export class Calibration {
-  constructor(angle, lead, camera, say) {
+  constructor(angle, lead, camera, say, beep=()=>{}) {
     this.profile = { angle, lead, camera, motion: {} };
     this.say = say;
+    this.beep = beep;
+    this.pending = true;
+    this.saved = false;
     this.arms = new Arms();
     this.form = new Form();
     this.step = -2;
@@ -46,27 +50,62 @@ export class Calibration {
     this.away=0; this.started = null; this.warn = ''; this.last = null;
   }
   advance(t) {
-    this.step++; this.retry(); this.after = t + .55;
-    if (this.step < moves.length) this.say(this.step < 0 ? 'bend' : moves[this.step].k);
+    this.step++;
+    this.retry();
+    if (this.complete) { this.save(); return; }
+    this.prompt(t);
+  }
+  get complete() { return this.step === moves.length; }
+  repeat() { this.retry(); this.pending = true; }
+  prompt(t) {
+    const move=moves[this.step];
+    const line=this.step===-2 ? 'cal-start' : this.step===-1 ? 'cal-'+this.profile.angle : 'cal-'+move.speed+'-'+move.k;
+    this.after=t+(this.say(line)||0)+.2;
+    this.pending=false;
+    this.issue=null;
+    this.beepDue=!!move;
+    this.remind=this.after+8;
+  }
+  correction(t,line) {
+    this.retry();
+    this.after=t+(this.say(line)||0)+.25;
+    this.pending=true;
+    this.issue=null;
   }
   get instruction() {
     if (this.step === -2) return ['Face the camera', 'Stretch both arms out to the sides at shoulder height. Hold for a second.'];
     if (this.step === -1) return [angles[this.profile.angle]+' view', 'Take your stance. Hold both gloves by your chin, slightly apart.'];
-    if (!moves[this.step]) return ['Profile ready', 'Save these measurements, then start a round with the bag to your side.'];
+    if (!moves[this.step]) return this.saved ? ['Profile saved', 'Calibration complete.'] : ['Save failed', 'Select Retry save to keep your measurements.'];
     const {k,speed} = moves[this.step];
     return [PUNCH[k].number + ' · ' + PUNCH[k].name, (speed === 'slow' ? 'One slow punch' : 'One at normal speed') + ' from guard, then return to guard.'];
   }
   add(t, body) {
-    if (this.step >= moves.length) return;
+    if (this.complete) return;
     if (t < this.after) { this.warn='Get ready…'; return; }
+    if (this.pending) return this.prompt(t);
+    if (this.beepDue) { this.beepDue=false; this.beep(); }
+    const before=this.step;
+    this.measure(t,body);
+    if (this.step!==before) return;
+    const line=this.problem;
+    if (line!==this.issue) { this.issue=line; this.since=t; }
+    if (line && (line==='cal-retry' || t-this.since>=1.2)) return this.correction(t,line);
+    if (t>=this.remind && this.started===null) this.prompt(t);
+  }
+  warnAbout(code) {
+    this.problem=code;
+    this.warn=prompts[code];
+  }
+  measure(t,body) {
+    this.problem=null;
     const p=body?.p, T=p && torso(p), profile=this.profile;
     if (this.last != null && t-this.last > .45) this.retry();
-    if (!T || ![11,12,23,24].every(i=>p[i][2]>.5)) { this.warn='Step back until both shoulders and hips are visible.'; return; }
+    if (!T || ![11,12,23,24].every(i=>p[i][2]>.5)) { this.warnAbout('cal-body'); return; }
     this.last=t;
     this.warn='';
     if (this.step === -2) {
       if (![13,14,15,16].every(i=>p[i][2]>.45) || [15,16].some(i=>Math.abs(p[i][1]-p[i-4][1])>.38*T)) {
-        this.arms.start(); this.warn='Keep both elbows and wrists visible at shoulder height.'; return;
+        this.arms.start(); this.warnAbout('cal-arms'); return;
       }
       if (!this.arms.hold('stretch',t,p)) return;
       profile.arm=this.arms.size; profile.shoulders=distance(p[11],p[12])/T;
@@ -75,7 +114,7 @@ export class Calibration {
     const turn=(p[11][0]-p[12][0])/T;
     if (this.step === -1) {
       if ([15,16].some(i=>p[i][2]<.4 || p[i][1]>p[i-4][1]+.22*T)) {
-        this.samples=[]; this.warn='Separate your gloves so the camera can see both wrists.'; return;
+        this.samples=[]; this.warnAbout('cal-guard'); return;
       }
       this.form.see(t,p);
       this.samples.push({t,turn,zL:depth(body,15),zR:depth(body,16),L:offset(p,15,T),R:offset(p,16,T)});
@@ -89,28 +128,32 @@ export class Calibration {
     }
     const {k,speed}=moves[this.step], left=(PUNCH[k].hand==='lead')===(profile.lead==='L');
     const i=left?15:16, hand=left?'L':'R', wrist=offset(p,i,T);
-    if (p[i][2]<.35) { this.warn='Show the punching wrist. Adjust the camera if it stays hidden.'; return; }
+    if (p[i][2]<.35) { this.warnAbout('cal-wrist'); return; }
     const d=Math.hypot(distance(wrist,profile.guard[hand]),depth(body,i)-profile.depth[hand]);
     if (this.home===null) {
       if (d<.32) this.home=t;
-      else this.warn='Return both gloves to your starting guard.';
+      else this.warnAbout('cal-home');
       return;
     }
     if (this.started===null && d>.22) this.started=t;
     if (this.started===null) return;
-    if (t-this.started>4) { this.retry(); this.warn='Try again from guard.'; return; }
+    if (t-this.started>4) { this.retry(); this.warnAbout('cal-retry'); return; }
     if (d>.3) this.away++;
     if (!this.peak || d>this.peak.d) this.peak={d,t,reach:distance(p[i],p[i-4])/T,rotation:turn-profile.turn};
     if (d>.26 || t-this.started<.12) return;
-    if (this.peak.d<.38 || this.away<2) { this.retry(); this.warn='Repeat the punch from guard.'; return; }
+    if (this.peak.d<.38 || this.away<2) { this.retry(); this.warnAbout('cal-retry'); return; }
     profile.motion[k] ??= {};
     profile.motion[k][speed]={extension:this.peak.d,reach:this.peak.reach,rotation:this.peak.rotation,
       outward:this.peak.t-this.started,recovery:t-this.peak.t};
     this.advance(t);
   }
   save() {
-    if (this.step!==moves.length) return false;
-    localStorage.setItem(key(this.profile.angle),JSON.stringify({...this.profile,date:Date.now()}));
+    if (!this.complete || this.saved) return this.saved;
+    try {
+      localStorage.setItem(key(this.profile.angle),JSON.stringify({...this.profile,date:Date.now()}));
+      this.saved=true;
+    } catch { this.say('cal-error'); return false; }
+    this.say('cal-done');
     return true;
   }
 }

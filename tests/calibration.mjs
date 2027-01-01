@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import prompts from '../web/src/model/calibration.json' with { type: 'json' };
 import { Calibration,readProfile,forget } from '../web/src/model/profile.js';
 import { Steady } from '../web/src/model/steady.js';
 import { PUNCH } from '../web/src/model/calls.js';
@@ -18,7 +19,9 @@ test('calibration requires visibility, measures both tempos, saves by angle',()=
   const store=new Map();
   globalThis.localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)};
   for (const angle of ['front','side','diagonal']) {
-    const a=new Calibration(angle,'R','camera',()=>{}),p=stance();
+    const said=[];
+    let beeps=0;
+    const a=new Calibration(angle,'R','camera',line=>{assert.ok(prompts[line]);said.push(line);},()=>beeps++),p=stance();
     p[15][2]=0;
     for(let t=0;t<30;t+=.1) a.add(t,{p});
     assert.equal(a.step,-2); assert.equal(a.save(),false);
@@ -33,6 +36,13 @@ test('calibration requires visibility, measures both tempos, saves by angle',()=
       const i=punch.hand==='lead'?16:15;
       a.add(t,{p});p[i][0]+=60;a.add(t+.1,{p});a.add(t+.1+duration/2,{p});p[i][0]-=60;a.add(t+.1+duration,{p});t+=3;
     }
+    assert.equal(said[0],'cal-start');
+    assert.ok(said.includes('cal-arms'));
+    assert.ok(said.includes('cal-'+angle));
+    assert.deepEqual(said.filter(x=>/^cal-(slow|normal)-/.test(x)),Object.keys(PUNCH).flatMap(k=>['cal-slow-'+k,'cal-normal-'+k]));
+    assert.equal(beeps,12);
+    assert.equal(said.at(-1),'cal-done');
+    assert.ok(a.saved);
     assert.ok(a.save());assert.equal(readProfile(angle).lead,'R');
   }
   forget('side');assert.equal(readProfile('side'),null);assert.ok(readProfile('front'));
@@ -48,4 +58,23 @@ test('late calls use elapsed recording time independent of the live audio clock'
   const ctx={currentTime:0,createBufferSource:()=>({connect(){},stop(){},start(t){starts.push(t);}})};
   schedule(ctx,{jab:{duration:.3}},[10,130].map(at=>({kind:'say',line:'jab',at})),9);
   assert.deepEqual(starts,[1,121]);
+});
+test('speech finishes before a beep, repeat or correction',()=>{
+  const cues=[], a=new Calibration('side','L','cam',line=>{cues.push(line);return 3},()=>cues.push('beep'));
+  a.step=0;
+  a.add(0,null);a.add(3,null);
+  assert.deepEqual(cues,['cal-slow-jab']);
+  a.add(3.3,null);a.add(4.6,null);a.add(7.5,null);
+  assert.deepEqual(cues,['cal-slow-jab','beep','cal-body']);
+  a.add(8,null);
+  assert.equal(cues.at(-1),'cal-slow-jab');
+});
+test('a failed save is announced and can be retried',()=>{
+  const cues=[], a=new Calibration('front','L','cam',line=>cues.push(line));
+  a.step=12;
+  globalThis.localStorage={setItem(){throw Error('full')}};
+  assert.equal(a.save(),false);
+  globalThis.localStorage={setItem(){}};
+  assert.ok(a.save());
+  assert.deepEqual(cues,['cal-error','cal-done']);
 });

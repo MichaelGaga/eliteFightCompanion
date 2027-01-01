@@ -13,6 +13,7 @@ CALLS = {c.replace(" ", "-"): ", ".join(WORDS["punches"][k]["name"].lower() for 
 CALLS.update({k: punch["name"] + "!" for k, punch in WORDS["punches"].items()})
 LINES = {
     **CALLS,
+    **json.loads((Path(__file__).parent.parent / "web/src/model/calibration.json").read_text()),
     "back": "Step back, so I can see you from head to feet.", "closer": "Come a bit closer.",
     "side": "Turn side on. Face the bag, with the camera to your side.",
     "stretch": "Good, I can see you. Stretch both arms straight out in front of you.", "bend": "Now your guard. Gloves up, chin down, and hold it.",

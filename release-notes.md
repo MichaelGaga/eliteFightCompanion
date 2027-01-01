@@ -1,5 +1,10 @@
 **EliteFight-Setup.exe** installs Elite Fight Companion with a desktop icon, a Start menu entry and an uninstaller (Settings > Apps). If you already have it, press **Update now** in the app.
 
+New in 0.14.1
+
+- **Spoken calibration.** Choose your coach under Train, then open Calibration. The coach guides your reach, stance and guard, calls each punch slowly and at normal speed, and explains what to adjust. Throw one punch after each beep and return to guard.
+- **Automatic save.** Finishing all 12 punches saves or replaces the selected view on this device. Listen for the confirmation before leaving calibration.
+
 New in 0.14.0
 
 - **Hands Up.** Turn it on under Train → Coach settings. The coach waits for both gloves beside your cheeks before calling the next combo. The clock keeps running. The guard panel shows which glove to raise or bring into view.

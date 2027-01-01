@@ -61,7 +61,7 @@ export function Train({ session, onStop, onCamera, onRetry }) {
       <section className={v.waiting && !v.lost ? "says guardPanel" : "says"} aria-live="polite">
         {v.at === 'trouble' ? <><h1 className="oops">{TROUBLE[v.why][0]}</h1><p>{TROUBLE[v.why][1]}</p>{v.why === 'other' && <p className="small">{v.said}</p>}<Button className="huge" onClick={onRetry}>Try again</Button></> : <Big v={v} />}
         {setup && <div className="sets">{v.complete
-          ? <button className="on" onClick={()=>{if(session.saveProfile()) onStop();}}>Save profile</button>
+          ? <button className="on" onClick={()=>{if(v.saved || session.saveProfile()) onStop();}}>{v.saved?'Done':'Retry save'}</button>
           : <button onClick={session.retryStep}>Retry step</button>}
           <button onClick={onRetry}>Start over</button></div>}
       </section>

@@ -42,7 +42,7 @@ export function useSession({ version, onDone }) {
         patch({ hear: 'asking' }); const mic = await listen(s.sound, s.ear, track.getSettings().deviceId, (t, e) => { if (s.coach?.step === 'round' && s.zero) s.loud.push([Math.round((t - s.zero) * 1000), ...e.map((x) => Math.round(10 * Math.log10(x + 1e-10)))]); });
         if (s.over) return mic.stop(); s.mic = mic; patch({ hear: 'on' });
       })().catch((e) => { console.warn('microphone', e.name, e.message); if (!s.over) patch({ hear: 'off' }); });
-      s.eyes = new Eyes((x) => s.saw?.(x)); await Promise.all([s.sound.load(voice), s.eyes.start(v), Promise.race([ears, new Promise((r) => setTimeout(r, 20000))])]); if (s.over) return s.eyes.close();
+      s.eyes = new Eyes((x) => s.saw?.(x)); await Promise.all([s.sound.load(voice,calibrate), s.eyes.start(v), Promise.race([ears, new Promise((r) => setTimeout(r, 20000))])]); if (s.over) return s.eyes.close();
       if (s.eyes.wasted && track.getSettings().frameRate > 31) await track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }).catch(() => {}); // twice the pictures it can look at would only slow it down
       track.onended = () => { if (!s.over) { stop(); setView({ at: 'trouble', why: 'gone' }); } };
       s.lock = await navigator.wakeLock?.request('screen').catch(() => null);
@@ -51,7 +51,7 @@ export function useSession({ version, onDone }) {
       if (keep?.lead) { s.coach = keep; Object.assign(keep, hooks, { set }); keep.again(); keep.t = keep.seenAt = null; } else s.coach = new Coach({ taught, set, seconds, ...hooks }); s.coach.ear = hear ? s.ear : null;
       const device=track.getSettings().deviceId;
       s.steady=new Steady();
-      if (calibrate) s.setup=new Calibration(angle,lead,device,hooks.say);
+      if (calibrate) s.setup=new Calibration(angle,lead,device,hooks.say,()=>s.sound.play('beep'));
       const profile=readProfile(angle);
       if (!calibrate && profile && profile.camera===device && profile.lead===lead) s.coach.profile=profile;
       s.frames = []; s.shots = []; s.small = Object.assign(document.createElement('canvas'), { width: 360, height: Math.round((360 * v.videoHeight) / v.videoWidth) }); s.pen = s.small.getContext('2d'); s.ticks = [];
@@ -93,7 +93,7 @@ export function useSession({ version, onDone }) {
         s.ticks.push(now); if (s.ticks.length>40) s.ticks.shift();
         if (now-shown>100) {
           shown=now;
-          patch({step:'calibrate',instruction:a.instruction,warn:a.warn,complete:a.step===12,
+          patch({step:'calibrate',instruction:a.instruction,warn:a.warn,complete:a.complete,saved:a.saved,
             progress:a.step,quality:s.quality,perSecond:rate(s.ticks),fps:filmed(s)});
         }
         return seen;
@@ -139,5 +139,5 @@ export function useSession({ version, onDone }) {
     try { return on.current?.setup?.save(); }
     catch { patch({saveError:'Could not save on this device. Check local storage.'}); return false; }
   };
-  return { view, video, lines, start, stop, saveProfile, retryStep:()=>on.current?.setup?.retry() };
+  return { view, video, lines, start, stop, saveProfile, retryStep:()=>on.current?.setup?.repeat() };
 }
